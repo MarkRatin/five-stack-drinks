@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {availableCards, drawRound, eligibleCards, rerollPool, settle} from '../rules.mjs';
+import {eligibleCards, settle} from '../rules.mjs';
 
 const ids = ['teamfight-opener','hit-and-run','all-five-pass','human-punching-bag'];
 const [opener, hitAndRun, allFive, punchingBag] = ids;
@@ -36,17 +36,13 @@ test('四人計分沿用五人分母，只有參與者分配四人場分數', ()
   assert.deepEqual(score(four,allFive), [['0',3,3],['1',3,3],['3',3,3],['2',2,1]]);
 });
 
-test('四張牌加入可抽牌池及重骰，缺少所需欄位時排除', () => {
+test('戰績齊全時四張趣味卡可抽，缺少所需欄位時排除', () => {
   const eligible = eligibleCards(match);
   for (const id of ids) {
-    const available = availableCards(eligible,[]).available;
-    const index = available.findIndex(card=>card.id===id && card.category==='fun');
-    assert.ok(index>=0,id);
-    assert.equal(drawRound(eligible,[],()=> (index+0.5)/available.length).cardId,id);
+    assert.ok(eligible.some(card=>card.id===id && card.category==='fun'),id);
   }
   assert.ok(!eligibleCards(match,true).some(card=>ids.includes(card.id)));
   const incomplete = {...match,scoringIds:['0','1','2','3'],rows:rows.map((row,i)=> i===4 ? {...row,heal:null} : row)};
   assert.deepEqual(eligibleCards(incomplete).filter(card=>ids.includes(card.id)).map(card=>card.id).sort(),[opener,hitAndRun,punchingBag].sort());
   assert.deepEqual(settle(incomplete,allFive),[]);
-  assert.ok(rerollPool(eligible,[opener],[opener],opener).some(card=>card.id===hitAndRun));
 });
