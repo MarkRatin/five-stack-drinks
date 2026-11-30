@@ -391,6 +391,27 @@ html:has(.draw-ritual[open]) { overflow: hidden; }
   margin: 0 auto;
   max-width: 480px;
 }
+.draw-field-options {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.draw-field-options span {
+  padding: 4px 10px;
+  border: 1px solid #bc9676;
+  border-radius: 6px;
+  color: #efdbc6;
+  font-size: 13px;
+  font-weight: 700;
+}
+.draw-field-options [data-active] {
+  border-color: #ffdf9e;
+  background: #f2ca83;
+  color: #38231a;
+  box-shadow: 0 0 8px #f2ca8352;
+}
 .draw-ritual-actions { display: flex; justify-content: center; padding: 16px 16px 24px; }
 .draw-ritual button:focus-visible { outline: 2px solid #fff4e1; outline-offset: 3px; }
 .draw-ritual-next, .draw-ritual-close {

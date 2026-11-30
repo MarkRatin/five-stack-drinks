@@ -60,6 +60,16 @@ const balancedShare=(row,rows)=>{
 };
 const retiredBoth=card('both','fun','文武雙全','2 × 輸出占比 × 承傷占比 ÷（輸出占比＋承傷占比）。數值越高越前。兩項合計為 0 時以 0 計。','damage taken','%',balancedShare,1,'能打也能扛，兩邊都要有。');
 
+const unluckyCardId = 'unlucky-draw';
+export const unluckyFields = Object.freeze(['kills', 'assists', 'tower']);
+const wholeDigits = value => Math.trunc(value).toLocaleString('en-US',{useGrouping:false});
+const firstDecimalDigit = value => Number(/^\d+\.(\d)\d*$/.exec(String(value))?.[1] ?? 0);
+function repeatedKda({kills,deaths,assists}) {
+  if (kills===deaths && deaths===assists) return 3;
+  return kills===deaths || kills===assists || deaths===assists ? 2 : 1;
+}
+export const unluckyRule = field => unluckyFields.includes(field) ? `本局比${fields[field]}最少` : '';
+
 export const cards = [
   card('star','skill','真正的大腿','遊戲評分最高者優先。','rating','',p=>p.rating,1,'這場誰扛著全隊走？讓結算評分來認證。'),
   card('kills','skill','殺戮機器','擊殺越多越前。','kills',' 殺',p=>p.kills,1,'擊殺播報響了一整場，怎麼又是你的名字？'),
@@ -108,6 +118,16 @@ export const cards = [
       const seats=scoringRows(match);
       return (seats.indexOf(p)-start%seats.length+seats.length)%seats.length+1;
     },-1,'老師只看座位表。剛剛那波五殺，下課再講。'),
+  card('imperial-nine-five','chaos','九五至尊','數對英雄傷害與承受英雄傷害原始整數中出現的 9 和 5。每個算 1，合計越高越前。','damage taken',' 個',
+    p=>(wholeDigits(p.damage)+wholeDigits(p.taken)).match(/[95]/g)?.length ?? 0,1,'戰績上這麼多九跟五，叫我一聲陛下不過分吧？'),
+  card('copy-paste','chaos','複製貼上','三欄擊殺、死亡、助攻相同得 3，兩欄相同得 2，三欄各異得 1。數字越高越前。','kills deaths assists',' 欄',
+    repeatedKda,1,'這三欄是你填的，還是你複製貼上的？'),
+  card('rewind-ledger','chaos','倒帶查帳','把總經濟的整數倒著讀，再當作整數比較。倒讀後數字越大越前。','gold','',
+    p=>Number([...wholeDigits(p.gold)].reverse().join('')),1,'收據拿反了。等等，你怎麼突然最有錢？'),
+  card('decimal-revolt','chaos','小數點造反','只比遊戲評分的小數點後第一位，數字越大越前。整數的小數位算 0。','rating','',
+    p=>firstDecimalDigit(p.rating),1,'評分前面那幾個字太大了，本局只看小字。'),
+  card(unluckyCardId,'chaos','抽到算你倒楣','揭曉時從擊殺、助攻、對塔傷害等機率抽出一欄。抽中項目數字越小越前。',unluckyFields.join(' '),'',
+    (p,rows,match,start,field)=>p[field],-1,'你最好祈禱，等等抽的不是你最擅長的那欄。'),
   card('perfect-ten','chaos','十全十美','結算評分最接近 10.0 的人優先。','rating',' 分差距',p=>Math.abs(p.rating-10),-1,'評分太高也會考過頭。'),
   card('full-kda','fun','三元及第','取擊殺、死亡、助攻的最小值，這個值越高越前。','kills deaths assists','',p=>Math.min(p.kills,p.deaths,p.assists),1,'三科都得交卷，連陣亡那科都不能空白。'),
   card('overtime','fun','無薪加班','每一萬經濟換到的擊殺加助攻越多越前。','gold kills assists',' 次／萬經濟',p=>p.gold ? 10000*(p.kills+p.assists)/p.gold : 0,1,'薪水還沒發，團戰已經打完了。'),
@@ -211,6 +231,7 @@ const hasCardData = (item,match,overviewOnly=false) => item.fields.every(field =
 export const eligibleCards = (match, overviewOnly = false) => cards.filter(item=>hasCardData(item,match,overviewOnly));
 
 const choose = (array, random) => array[Math.floor(random() * array.length)];
+export const pickUnluckyField = (cardId,random = Math.random) => cardId===unluckyCardId ? choose(unluckyFields,random) : undefined;
 export const reversalChance = 0.5;
 export const drawReversal = (random = Math.random) => random() < reversalChance ? choose(reversals, random).id : null;
 
@@ -223,10 +244,11 @@ export function cardDetails(id,version=scoringVersion) {
 
 const rounded = value => Number.isFinite(value) ? Math.round(value * 1e8) / 1e8 : value;
 const average = (points, start, end) => points.slice(start,end).reduce((sum, value) => sum + value, 0) / (end-start);
-export function settle(match, cardId, reversalId, reversalSnapshot,version=scoringVersion,rollCallStart=0) {
+export function settle(match, cardId, reversalId, reversalSnapshot,version=scoringVersion,rollCallStart=0,unluckyField) {
   const item = findCard(cardId,version);
   const reversal = reversalSnapshot ?? reversals.find(card => card.id === reversalId);
   if (!item || !hasCardData(item,match)) return [];
+  if (item.id===unluckyCardId && !unluckyFields.includes(unluckyField)) return [];
   const participants = scoringRows(match);
   if (reversal?.matchBonus && !participants.every(row=>Number.isFinite(row[reversal.matchBonus.field]))) return [];
   const points = Array.from({length:participants.length}, (_, index) => participants.length - index);
@@ -237,7 +259,7 @@ export function settle(match, cardId, reversalId, reversalSnapshot,version=scori
       'even-number-pickup':[4,4,2,2]};
     reversalPoints = variants[reversal.id] ?? reversalPoints;
   }
-  const results = participants.map(row=>({id:row.id,name:row.name,value:rounded(item.measure(row,match.rows,match,rollCallStart)),tie:item.tieBreak?.(row) ?? 0}))
+  const results = participants.map(row=>({id:row.id,name:row.name,value:rounded(item.measure(row,match.rows,match,rollCallStart,unluckyField)),tie:item.tieBreak?.(row) ?? 0}))
     .sort((a,b)=>a.value===b.value ? b.tie-a.tie : (b.value-a.value)*item.direction);
   let start = 0;
   while (start < results.length) {
@@ -266,7 +288,7 @@ export function settle(match, cardId, reversalId, reversalSnapshot,version=scori
 }
 
 export function recordedResults(round) {
-  return round.results ?? settle(round.match, round.cardId, round.reversalId, round.reversalSnapshot, round.scoringVersion ?? 1, round.rollCallStart);
+  return round.results ?? settle(round.match, round.cardId, round.reversalId, round.reversalSnapshot, round.scoringVersion ?? 1, round.rollCallStart, round.unluckyField);
 }
 
 const rankTotals = totals => Object.values(totals)

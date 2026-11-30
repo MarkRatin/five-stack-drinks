@@ -1,5 +1,5 @@
-import {cards, categoryNames} from '../rules.mjs?v=four-fun-cards';
-import {tarotArt} from '../tarot.mjs?v=four-fun-cards';
+import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=five-chaos-cards';
+import {tarotArt} from '../tarot.mjs?v=five-chaos-cards';
 import {renderAstrolabe, paintAstrolabe, spinAstrolabe} from './astrolabe.mjs';
 import {shuffleMoves, shuffleDeck, dealCard, dealDuration} from './dealer.mjs';
 
@@ -100,9 +100,13 @@ export function animateScoreDraw(pool, select, revealed, complete) {
         };
         prepareSlot(display, selected, wheel, update, wait, () => {
           closeCurrentDraw = finish;
+          dialog.classList.add('draw-ritual-card-revealed');
           dialog.querySelector('.draw-ritual-close').textContent = '查看結果';
-          revealed(selected);
-        }, finish);
+          const field = pickUnluckyField(selected.id);
+          revealed(selected, field);
+          if (field) revealUnluckyField(dialog, selected, field, update, wait, finish);
+          else update(selected.name, selected.rule, '查看本局積分', finish);
+        });
       });
     }, duration);
   }
@@ -117,7 +121,39 @@ export function animateScoreDraw(pool, select, revealed, complete) {
 
 const slotDurations = [3480, 4260, 5000];
 
-function prepareSlot(display, selected, wheel, update, wait, onReveal, complete) {
+function revealUnluckyField(dialog, card, field, update, wait, complete) {
+  const options = document.createElement('div');
+  options.className = 'draw-field-options';
+  options.setAttribute('aria-hidden', 'true');
+  const labels = unluckyFields.map(key => {
+    const label = document.createElement('span');
+    label.dataset.field = key;
+    label.textContent = fields[key];
+    options.append(label);
+    return label;
+  });
+  dialog.querySelector('.draw-ritual-copy').append(options);
+  const highlight = key => labels.forEach(label => label.toggleAttribute('data-active',label.dataset.field===key));
+  const finish = () => {
+    highlight(field);
+    update(card.name, unluckyRule(field), '查看本局積分', complete);
+  };
+  if (reducedMotion.matches) {
+    finish();
+    return;
+  }
+
+  update(card.name, '正在抽出這局要比的項目。', '抽選中…');
+  let step = 0;
+  function advance() {
+    highlight(unluckyFields[step % unluckyFields.length]);
+    step++;
+    wait(step < 8 ? advance : finish, 125);
+  }
+  advance();
+}
+
+function prepareSlot(display, selected, wheel, update, wait, onReveal) {
   const decoys = wheel.filter(card => card.category === selected.category && card.id !== selected.id);
   const pool = decoys.length ? decoys : [selected];
   const reels = slotDurations.map((duration, column) => {
@@ -146,7 +182,6 @@ function prepareSlot(display, selected, wheel, update, wait, onReveal, complete)
     table.classList.add('slot-won');
     table.querySelector('.slot-label').textContent = '三張同牌';
     onReveal();
-    update(selected.name, selected.rule, '查看本局積分', complete);
   }
   function spin() {
     if (lever.disabled) return;
