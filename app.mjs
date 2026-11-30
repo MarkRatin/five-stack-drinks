@@ -1,8 +1,8 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, dateInTaipei, fmt, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion} from './rules.mjs?v=four-fun-cards';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=five-chaos-cards';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
-import {tarotArt} from './tarot.mjs?v=four-fun-cards';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=four-fun-cards';
+import {tarotArt} from './tarot.mjs?v=five-chaos-cards';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=five-chaos-cards';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -18,7 +18,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 const root = document.querySelector('#view');
 const live = document.querySelector('#announce');
 const key = 'five-stack-demo-v1';
-const emptyStore = () => ({rounds:[],tiebreak:{},activeId:null});
+const emptyStore = () => ({rounds:[],tiebreak:{},activeId:null,additionalScores:{play:null,history:null},historyReroll:null});
 let state = emptyStore();
 let storageIssue = '';
 try { const raw = localStorage.getItem(key); if(raw) state = {...state,...JSON.parse(raw)}; }
@@ -37,7 +37,7 @@ let historyDate = [...new Set(state.rounds.filter(round=>round.saved).map(round=
 let historyStatsGroup = 'overview';
 let historyDraft = null;
 let historyMessage = '';
-const additionalScores = {play:null,history:null};
+const additionalScores = state.additionalScores;
 let deckFilter = 'all';
 let matchStatsGroup = 'overview';
 let uploads = [];
@@ -114,9 +114,10 @@ function activeCard() {
   return round.rerollId ? cardDetails(round.rerollId,roundScoring(round)) : round.cardSnapshot ?? cardDetails(round.cardId,roundScoring(round));
 }
 const selectedRollCallStart = round => round.rerollId ? round.rerollCallStart : round.rollCallStart;
+const selectedUnluckyField = round => round.rerollId ? round.rerollUnluckyField : round.unluckyField;
 function calculate(round,currentMatch) {
   const reversal=selectedReversal(round);
-  return settle(currentMatch,roundCardId(round),reversal?.id,reversal,roundScoring(round),selectedRollCallStart(round));
+  return settle(currentMatch,roundCardId(round),reversal?.id,reversal,roundScoring(round),selectedRollCallStart(round),selectedUnluckyField(round));
 }
 const reversalChanceText = new Intl.NumberFormat('zh-TW', {style:'percent'}).format(reversalChance);
 const exhaustedMatchNote = '這場可抽的計分卡都抽過了。';
@@ -268,6 +269,7 @@ function reversalNotice(round,reversal,results,currentMatch,preview) {
 function resultPanel(round,card,currentMatch,results,actions,preview,scoreLabel='') {
     const reversal=selectedReversal(round);
     const displayReversal=reversalRevealed(round)&&reversal;
+    const revealedRule=card.id==='unlucky-draw' ? unluckyRule(selectedUnluckyField(round)) : '';
     const playersById = new Map(currentMatch.rows.map(row=>[row.id,row]));
     const displayCardMetric = row => card.id==='last-hit-share' ? lastHitMetric(row,playersById.get(row.id),currentMatch) : esc(Number.isFinite(row.value)?fmt(row.value)+card.unit:'零擊殺');
     const isReroll=Boolean(round.rerollId);
@@ -278,7 +280,7 @@ function resultPanel(round,card,currentMatch,results,actions,preview,scoreLabel=
         <div class="result-intro-copy">
           <span class="subtle">${scoreLabel||(isReroll?'重骰待確認':round.saved?'已入帳':'本局結果')}</span>
           <h2 id="result-h" tabindex="-1">${esc(card.name)}</h2>
-          <p class="result-rule">${esc(categoryNames[card.category])} · ${esc(card.rule)}</p>
+          <p class="result-rule">${esc(categoryNames[card.category])} · ${esc(revealedRule || card.rule)}</p>
           ${card.punch?`<p class="subtle">${esc(card.punch)}</p>`:''}
         </div>
       </div>
@@ -639,27 +641,29 @@ const pickRollCallStart = (cardId, current) => cardId==='roll-call' ? Math.floor
 function draw() {
   if(!review||busy||activeRound()||!signed()) return;
   const pool=eligibleCards(match,overviewOnly);
-  animateScoreDraw(pool,()=>pickCard(pool),card=>{
+  animateScoreDraw(pool,()=>pickCard(pool),(card,unluckyField)=>{
     const id=localId();
     state.rounds.push({id,signature:matchSignature(match),match:structuredClone(match),cardId:card.id,rollCallStart:pickRollCallStart(card.id,match),
-      reversalId:null,reversalSnapshot:null,scoringVersion,overviewOnly,tried:[card.id],revealed:false,saved:false});
+      unluckyField,reversalId:null,reversalSnapshot:null,scoringVersion,overviewOnly,tried:[card.id],revealed:false,saved:false});
     syncActive(id);
     persist();
   },()=>render('#result-h'));
 }
 const pickCard=pool=>pool[Math.floor(Math.random()*pool.length)];
-function animateReroll(round,current,complete) {
+function animateReroll(round,current,complete,revealed) {
   const pool=remainingMatchCards(round,current);
-  animateScoreDraw(pool,()=>pickCard(pool),next=>{
+  animateScoreDraw(pool,()=>pickCard(pool),(next,unluckyField)=>{
     round.rerollId=next.id;
     round.rerollCallStart=pickRollCallStart(next.id,current);
+    round.rerollUnluckyField=unluckyField;
     round.rerollVersion=scoringVersion;
     round.rerollReversalId=null;
     round.rerollRevealed=false;
+    revealed?.();
     rememberMatchCard(round,next.id);
   },complete);
 }
-function revealReversal(round,saveDraft=false) {
+function revealReversal(round) {
   if(!round || reversalRevealed(round)) return;
   animateReversalDraw(()=>{
     const id=drawReversal();
@@ -672,7 +676,7 @@ function revealReversal(round,saveDraft=false) {
       round.reversalSnapshot=card;
       round.revealed=true;
     }
-    if(saveDraft) persist();
+    persist();
     return card ? {...card,description:reversalText(card,round.match)} : null;
   },card=>{
     render('#result-h');
@@ -690,6 +694,7 @@ function reroll() {
 function clearReroll(round) {
   delete round.rerollId;
   delete round.rerollCallStart;
+  delete round.rerollUnluckyField;
   delete round.rerollVersion;
   delete round.rerollReversalId;
   delete round.rerollRevealed;
@@ -701,7 +706,7 @@ function commitRound(round,current,selection=round) {
   if(!results.length) return false;
   const matchChanged=round.saved&&JSON.stringify(round.match)!==JSON.stringify(current);
   const linkedScores=matchChanged ? matchScores(round).filter(item=>item.id!==round.id) : [];
-  const linkedResults=linkedScores.map(item=>settle(current,item.cardId,item.reversalId,roundReversal(item),item.scoringVersion ?? 1,item.rollCallStart));
+  const linkedResults=linkedScores.map(item=>settle(current,item.cardId,item.reversalId,roundReversal(item),item.scoringVersion ?? 1,item.rollCallStart,item.unluckyField));
   if(linkedResults.some(result=>!result.length)) return false;
 
   const before=boardKey(round.match.date,Boolean(round.match.example));
@@ -718,6 +723,7 @@ function commitRound(round,current,selection=round) {
   round.match=structuredClone(current);
   round.cardId=cardId;
   round.rollCallStart=selectedRollCallStart(selection);
+  round.unluckyField=selectedUnluckyField(selection);
   round.scoringVersion=roundScoring(selection);
   round.cardSnapshot=cardDetails(cardId,round.scoringVersion);
   round.reversalId=reversal?.id ?? null;
@@ -756,10 +762,10 @@ function startAdditionalScore() {
   const source=sourceOfAdditionalScore();
   if(!source?.saved||busy||additionalScores[view]||pendingInPlay(source)||historyDraft||!validMatch(source.match)) return;
   const pool=remainingMatchCards(source);
-  animateScoreDraw(pool,()=>pickCard(pool),card=>{
+  animateScoreDraw(pool,()=>pickCard(pool),(card,unluckyField)=>{
     additionalScores[view]={
-      id:localId(),matchId:matchId(source),match:structuredClone(source.match),cardId:card.id,
-      rollCallStart:pickRollCallStart(card.id,source.match),
+      id:localId(),matchId:matchId(source),sourceRoundId:source.id,match:structuredClone(source.match),cardId:card.id,
+      rollCallStart:pickRollCallStart(card.id,source.match),unluckyField,
       reversalId:null,reversalSnapshot:null,scoringVersion,
       overviewOnly:source.overviewOnly,revealed:false,saved:false
     };
@@ -775,6 +781,7 @@ function saveAdditionalScore() {
   const round=additionalScores[view];
   const source=sourceOfAdditionalScore();
   if(!round||!source?.saved||round.matchId!==matchId(source)||!commitRound(round,round.match)) return;
+  delete round.sourceRoundId;
   state.rounds.push(round);
   additionalScores[view]=null;
   historyDate=round.match.date;
@@ -795,11 +802,12 @@ function editHistoryRound(rerolling) {
   if(rerolling){
     if(!validMatch(draft.match)) return;
     animateReroll(draft,draft.match,()=>{
-      draft.editing=false;
-      historyDraft=draft;
       historyMessage='';
       render('#result-h');
       announce('已重骰計分卡，請按抽取反轉卡。');
+    },()=>{
+      draft.editing=false;
+      historyDraft=state.historyReroll=draft;
     });
     return;
   }
@@ -823,7 +831,7 @@ function saveHistoryRound() {
   }
   if(matchId(activeRound())===matchId(round)) match=structuredClone(round.match);
   if(historyDate!==round.match.date) window.history.replaceState(null,'',historyHref(round.match.date,round.id));
-  historyDraft=null;
+  historyDraft=state.historyReroll=null;
   historyMessage=draft.rerollId?'已更新這局的計分卡、反轉和積分。':'已儲存這局的戰績更正。';
   persist(); render('#result-h');
 }
@@ -841,7 +849,7 @@ root.addEventListener('click',event=>{
     draw,
     reroll,
     'cancel-reroll':()=>{clearReroll(activeRound());persist();render('#result-h');},
-    reveal:()=>revealReversal(activeRound(),true),
+    reveal:()=>revealReversal(activeRound()),
     save,
     'additional-start':startAdditionalScore,
     'additional-reveal':()=>revealReversal(additionalScores[route()]),
@@ -850,7 +858,7 @@ root.addEventListener('click',event=>{
       if(round) animateReroll(round,round.match,()=>render('#result-h'));
     },
     'additional-save':saveAdditionalScore,
-    'additional-cancel':()=>{additionalScores[route()]=null;render('[data-action="additional-start"]');},
+    'additional-cancel':()=>{additionalScores[route()]=null;persist();render('[data-action="additional-start"]');},
     next:()=>startNew(),
     edit:()=>{edit=true;render();document.querySelector('#review')?.scrollIntoView({block:'start'});},
     filter:()=>{deckFilter=target.dataset.filter;render(`[data-filter="${deckFilter}"]`);},
@@ -869,7 +877,8 @@ root.addEventListener('click',event=>{
     'history-save':saveHistoryRound,
     'history-cancel':()=>{
       const action=historyDraft?.rerollId?'history-reroll':'history-edit';
-      historyDraft=null;
+      historyDraft=state.historyReroll=null;
+      persist();
       render(`[data-action="${action}"]`);
     }
   };
@@ -949,10 +958,16 @@ for(const round of state.rounds.filter(item=>item.saved&&!item.results)) {
   backfilled=true;
 }
 if(backfilled) persist();
+const historyRoundId = route()==='history' ? historyQuery().get('round') : null;
+if(state.historyReroll?.id===historyRoundId) historyDraft=state.historyReroll;
+if(additionalScores.history?.sourceRoundId!==historyRoundId) additionalScores.history=null;
+if(additionalScores.play?.matchId!==matchId(activeRound())) additionalScores.play=null;
 window.addEventListener('hashchange',()=>{
   closeDrawAnimation();
-  historyDraft=null;
+  const hadDraft=Boolean(state.historyReroll || additionalScores.history);
+  historyDraft=state.historyReroll=null;
   additionalScores.history=null;
+  if(hadDraft) persist();
   historyMessage='';
   historyStatsGroup='overview';
   window.scrollTo({top:0});
