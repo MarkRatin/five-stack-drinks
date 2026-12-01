@@ -1,8 +1,9 @@
-import {players, fields, groups, groupNames, categoryNames, cards, reversals, dateInTaipei, fmt, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=imperial-dragon-name';
+import {players, fields, groups, groupNames, categoryNames, cards, reversals, dateInTaipei, fmt, fmtTotal, eligibleCards,
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=gold-events-20';
+import {eventCards, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore} from './events.mjs?v=gold-events-20';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
-import {tarotArt} from './tarot.mjs?v=player-bonus';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=imperial-dragon-name';
+import {tarotArt} from './tarot.mjs?v=gold-events-20';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=gold-events-20';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -51,8 +52,10 @@ let overviewOnly = false;
 let sideOverride = null;
 let rosterReview = false;
 let uncertain = new Set();
+let freshEventId = null;
 
 const activeRound = () => state.rounds.find(item => item.id === activeId);
+const unfinishedEvent = () => state.rounds.find(isUnfinishedEvent);
 const savedOn = date => state.rounds.filter(round=>round.saved&&round.match.date===date);
 const matchId = round => round?.matchId ?? round?.id;
 const matchRounds = round => state.rounds.filter(item=>matchId(item)===matchId(round));
@@ -90,13 +93,14 @@ const viewedRound = () => {
 };
 const pendingInPlay = round => {
   const active=activeRound();
-  return matchId(active)===matchId(round) && (edit || Boolean(active?.rerollId) || Boolean(additionalScores.play));
+  return matchId(active)===matchId(round) && (edit || Boolean(active?.rerollId) || additionalScores.play?.matchId===matchId(round));
 };
 const announce = text => { live.textContent=text; };
 const today = () => dateInTaipei();
 const day = () => match?.date || today();
 const show = value => String(value).replaceAll('-',' / ');
 const panelHead = (title,body='') => `<div class="panel-head"><div><h2>${title}</h2>${body?`<p>${body}</p>`:''}</div></div>`;
+const eventChanceText = `${Math.round(eventChance*100)}%`;
 const button = (text,act,style='secondary',extra='') => `<button type="button" class="btn ${style}" data-action="${act}" ${extra}>${text}</button>`;
 const notice = () => status ? `<p class="notice ${tone}" role="status">${esc(status)}</p>` : '';
 function updateStatus(text, good=false) { status=text; tone=good?'good':''; announce(text); }
@@ -155,7 +159,7 @@ function issues(current = match) {
 }
 
 function scorePanel(date, example=Boolean(match?.example)) {
-  const games=boardRounds(date,example);
+  const games=boardRounds(date,example).filter(round=>!isVoidedScore(round));
   const matches=new Set(games.map(matchId)).size;
   const count=`${matches} 局${games.length>matches?` · ${games.length} 筆計分`:''}`;
   const ranking=dailyTotals(games,date);
@@ -169,7 +173,7 @@ function scorePanel(date, example=Boolean(match?.example)) {
   const rows=ranking.length?ranking:(match?.date===date ? scoringRows(match) : players);
   return `<section class="panel" aria-labelledby="score-heading">
     <div class="score-head"><div class="panel-head"><div><h2 id="score-heading">${example?'範例排行榜':current?'今日排行榜':'當日排行榜'}</h2><p>已入帳 ${count}${example?' · 試玩範例':''}</p></div><span class="score-date">${esc(show(date))}</span></div></div>
-    <ol class="score-list">${rows.map((p,i)=>`<li><span class="rank">${ranking.length ? 1+rows.filter(row=>row.total>p.total).length : String(i+1).padStart(2,'0')}</span><span class="initial ${p.color}" aria-hidden="true">${esc(p.name[0])}</span><span class="score-label">${esc(p.name)}</span><span class="points">${ranking.length?fmt(p.total):'—'}</span></li>`).join('')}</ol>
+    <ol class="score-list">${rows.map((p,i)=>`<li><span class="rank">${ranking.length ? 1+rows.filter(row=>row.total>p.total).length : String(i+1).padStart(2,'0')}</span><span class="initial ${p.color}" aria-hidden="true">${esc(p.name[0])}</span><span class="score-label">${esc(p.name)}</span><span class="points">${ranking.length?fmtTotal(p.total):'—'}</span></li>`).join('')}</ol>
     <div class="score-note">${icon('cup')}${esc(summary)}</div>
     ${last.length>1?`<div class="pad"><label class="field">加賽後請客的人<select data-tie-date="${esc(scoreKey)}"><option value="">待加賽</option>${last.map(row=>`<option value="${row.id}" ${agreed?.id===row.id?'selected':''}>${esc(row.name)}</option>`).join('')}</select></label></div>`:''}</section>`;
 }
@@ -268,7 +272,24 @@ function reversalNotice(round,reversal,results,currentMatch,preview) {
   const scope = isDailyReversal(reversal) ? '影響當日總榜' : '影響當局積分';
   return `<div class="reversal tarot-reversal tarot-reversal-note">${tarotArt(reversal.id)}<div><p>反轉牌 · <strong>${esc(reversal.name)}</strong><br><strong>${scope}</strong><br>${esc(reversalText(reversal,currentMatch))}</p>${bonuses}</div></div>`;
 }
+function eventNotice(round) {
+  if (!round.event || round.event.status==='sealed') return '';
+  const card=eventCards.find(item=>item.id===round.event.id);
+  if (!card) return '';
+  const {originalCard,addedRoundId} = round.event;
+  let detail = '';
+  if (originalCard) detail = `<p>${esc(originalCard)}已作廢${isVoidedScore(round)?'，待重抽':'，已用新牌補回這筆計分'}。</p>`;
+  if (addedRoundId) detail = `<p>加賽已入帳。<a href="${historyHref(round.match.date,addedRoundId)}">查看加賽戰報</a></p>`;
+  if (card.id==='event-half-totals') {
+    const games=boardRounds(round.match.date,Boolean(round.match.example));
+    const changes=settleDay(games,round.match.date).eventChangesByRound.get(round.id) ?? [];
+    detail=`<p>${changes.map(({name,before,after})=>`${esc(name)} ${fmtTotal(before)} → ${fmtTotal(after)}`).join('、')}</p>`;
+  }
+  return `<div class="event-notice"><div class="tarot-frame tarot-event event-thumbnail">${tarotArt(card.id)}</div>
+    <div><strong>事件卡 · ${esc(card.name)}</strong><p>${esc(card.description)}</p>${detail}</div></div>`;
+}
 function resultPanel(round,card,currentMatch,results,actions,preview,scoreLabel='') {
+    if (isVoidedScore(round) && !round.rerollId) return `<section class="panel pad" aria-labelledby="result-h"><h2 id="result-h" tabindex="-1">原計分已作廢</h2>${eventNotice(round)}</section>`;
     const reversal=selectedReversal(round);
     const displayReversal=reversalRevealed(round)&&reversal;
     const revealedRule=card.id==='unlucky-draw' ? unluckyRule(selectedUnluckyField(round)) : '';
@@ -302,16 +323,17 @@ function resultPanel(round,card,currentMatch,results,actions,preview,scoreLabel=
           ${card.punch?`<p class="subtle">${esc(card.punch)}</p>`:''}
         </div>
       </div>
-      ${isReroll&&round.saved?'<p class="notice">確認更新後才會替換已入帳的分數。</p>':''}
+      ${isReroll&&round.saved&&!isVoidedScore(round)?'<p class="notice">確認更新後才會替換已入帳的分數。</p>':''}
       ${currentMatch.rows.some(row=>!row.hero)&&!preview?'<p class="subtle result-no-reversal">這局有未記錄的英雄，可在「更正戰績」補填。</p>':''}
       ${reversalNotice(round,reversal,results,currentMatch,preview)}
+      ${round.saved?eventNotice(round):''}
       ${results.length ? `<div class="score-result">${results.map(row=>`<div class="result-row"><span class="rank">${row.rank}</span><span class="result-player"><span class="score-label">${esc(row.name)}</span><span class="played-hero">${renderPlayerNote(row)}</span></span><span class="detail">${displayCardMetric(row)}</span><span class="points">${displayReversal&&row.base!==row.final?`<span class="detail"><del>${fmt(row.base)}</del></span>`:''}${fmt(displayReversal?row.final:row.base)} 分</span></div>`).join('')}</div>`:'<p class="notice">原本抽中的卡需要完整數字，請先更正戰績。</p>'}
       ${actions}
     </section>`;
 }
 function drawPanel() {
-  if(additionalScores.play) return additionalScorePanel(additionalScores.play);
   const round=activeRound();
+  if(additionalScores.play&&additionalScores.play.matchId===matchId(round)) return additionalScorePanel(additionalScores.play);
   const card=activeCard();
   if(card) {
     const isReroll=Boolean(round.rerollId);
@@ -352,6 +374,44 @@ function additionalScorePanel(round) {
     ${button('取消新增計分','additional-cancel','soft')}
   </div><p class="subtle">確認後，這筆積分會和前面的計分一起算入排行榜。</p>${canReroll?'':`<p class="subtle">${exhaustedMatchNote}</p>`}`;
   return resultPanel(round,card,round.match,results,actions,true,`第 ${num} 次計分 · 待確認`);
+}
+function eventPlay(round) {
+  const {event,match:currentMatch}=round;
+  const card=eventCards.find(item=>item.id===event.id);
+  const sealed=event.status==='sealed';
+  const arriving=sealed&&freshEventId===round.id;
+  if (arriving) freshEventId=null;
+  const startLabel=event.id==='event-extra-score'?'開打加賽':'重新抽牌';
+  const draft=event.draft ?? (round.rerollId?round:null);
+  let drawResult='';
+  if (draft) {
+    const newCard=cardDetails(roundCardId(draft),roundScoring(draft));
+    const results=calculate(draft,currentMatch);
+    const actions=`<div class="actions">${reversalRevealed(draft)
+      ? button('確認入帳','event-confirm','primary',results.length?'':'disabled')
+      : button('抽取反轉卡','event-reversal','primary')}</div>`;
+    drawResult=resultPanel(draft,newCard,currentMatch,results,actions,true,event.draft?'加賽計分 · 待確認':'重抽計分 · 待確認');
+  }
+  const panel=sealed
+    ? `<section class="event-stage ${arriving?'event-arrival':''}" aria-labelledby="event-heading">
+        <h2 id="event-heading">金色事件出現了</h2>
+        <button class="gold-sealed tarot-frame tarot-event" id="event-action" type="button" data-action="event-reveal">
+          <span class="gold-seal" aria-hidden="true">${icon('cards')}</span><span>翻開事件牌</span>
+        </button>
+      </section>`
+    : `<section class="event-stage event-open" aria-labelledby="event-heading">
+        <div class="tarot-frame tarot-event event-face">${tarotArt(card.id)}</div>
+        <div><h2 id="event-heading" tabindex="-1">${esc(card.name)}</h2>
+        <p class="event-punch">${esc(card.punch)}</p><p>${esc(card.description)}</p>
+        ${draft?'':button(startLabel,'event-draw','primary','id="event-action"')}
+        </div>
+      </section>`;
+  const back=route()==='history'
+    ? `<a class="btn soft" href="${historyHref(currentMatch.date)}">${icon('back')} 返回當日對局</a>`
+    : '';
+  return `${back}${header('本局計分',sealed?'當局積分已入帳。':'完成事件後可登記下一局。')}
+    <div class="grid"><div class="stack">${panel}${drawResult}</div>
+    <aside class="stack ${arriving?'event-board-glint':''}">${scorePanel(currentMatch.date,Boolean(currentMatch.example))}${matchStatsPanel(currentMatch)}</aside></div>`;
 }
 function numberField(label,key,value,bad=false) {
   return `<label class="field">${esc(label)}<input data-field="${esc(key)}" type="number" min="0" step="${key.endsWith('rating')?'0.1':'1'}" inputmode="${key.endsWith('rating')?'decimal':'numeric'}" value="${esc(value??'')}" ${bad?'aria-invalid="true"':''}></label>`;
@@ -401,7 +461,8 @@ function play() {
     ${matchStatsPanel()}
     <section class="panel pad rules-inline"><details><summary>計分規則</summary><ul>
     <li>三張圖開完整牌池，也可選擇只用總覽。</li><li>每張計分卡在同一場只抽一次，不同場可以再抽到。</li><li>五人依序得 5／4／3／2／1 分，四人依序得 4／3／2／1 分；同分者平分名次積分。</li><li>每次抽牌都有 ${reversalChanceText} 機率抽到一張反轉卡。影響當日總榜的反轉卡在這筆基本分入帳後生效。</li>
-    </ul></details><a class="quick" href="#deck">${icon('book')} 查看 ${cards.length+reversals.length} 張牌的規則</a></section>
+    <li>每筆新計分入帳後，有 ${eventChanceText} 機率觸發金色事件。</li>
+    </ul></details><a class="quick" href="#deck">${icon('book')} 查看 ${cards.length+reversals.length+eventCards.length} 張牌的規則</a></section>
     </aside></div>`;
 }
 function history() {
@@ -434,7 +495,8 @@ function historyDetail(round) {
     </div>`:'';
   const draft=historyDraft;
   const isReroll=Boolean(draft?.rerollId);
-  const canEdit=!pendingInPlay(round);
+  const pending=unfinishedEvent();
+  const canEdit=!pending&&!pendingInPlay(round);
   const results=isReroll ? calculate(draft,round.match) : recordedResults(round);
   const card=isReroll ? cardDetails(draft.rerollId,roundScoring(draft)) : round.cardSnapshot ?? cardDetails(round.cardId,round.scoringVersion ?? 1);
   const hasCards=remainingMatchCards(round).length>0;
@@ -445,7 +507,7 @@ function historyDetail(round) {
       ${button('再骰一張','history-reroll','secondary',canReroll?'':'disabled')}${button('取消重骰','history-cancel','soft')}</div>`;
   } else if(!draft&&canEdit){
     actions=`<div class="actions">${button('再計分一次','additional-start','primary',!canReroll||busy?'disabled':'')}${button('再骰一張','history-reroll','secondary',canReroll?'':'disabled')}${button('更正戰績','history-edit','soft')}</div>`;
-  } else if(!canEdit){
+  } else if(!canEdit&&!pending){
     actions='<p class="notice">這局在本局有尚未確認的變更。<a href="#play">回本局繼續編修</a></p>';
   }
   if(canEdit&&(!draft||isReroll)) actions+=`<p class="subtle">${hasCards?`每次重骰都重新判定反轉，機率為 ${reversalChanceText}。`:exhaustedMatchNote}</p>`;
@@ -462,7 +524,7 @@ function historyDetail(round) {
     </div><aside>${matchStatsPanel(round.match,historyStatsGroup,true)}</aside></div>`;
 }
 function tarotEntry(item, category) {
-  const type=categoryNames[category] ?? '反轉卡';
+  const type=category==='event'?'事件卡':categoryNames[category] ?? '反轉卡';
   const name=esc(item.name);
   const backId=`deck-rule-${esc(item.id)}`;
   const rule = item.rule ?? item.description;
@@ -486,12 +548,12 @@ function tarotEntry(item, category) {
           <strong class="deck-back-title">${name}</strong>
           ${category==='reversal'?`<span class="reversal-scope">${isDailyReversal(item)?'影響當日總榜':'影響當局積分'}</span>`:''}
           ${item.punch?`<p class="deck-back-punch">${esc(item.punch)}</p>`:''}
-          <span class="deck-back-label">評分標準</span>
+          <span class="deck-back-label">${category==='event'?'事件效果':'評分標準'}</span>
           <p class="deck-back-rule">${esc(rule)}</p>
           <p class="deck-back-points">${points}</p>
         </div>
       </div>
-      <button type="button" class="deck-flip-toggle" data-action="flip-card" data-card-name="${name}" aria-expanded="false" aria-controls="${backId}" aria-label="查看${name}的評分標準"></button>
+      <button type="button" class="deck-flip-toggle" data-action="flip-card" data-card-name="${name}" data-rule-label="${category==='event'?'事件效果':'評分標準'}" aria-expanded="false" aria-controls="${backId}" aria-label="查看${name}的${category==='event'?'事件效果':'評分標準'}"></button>
     </div>
   </article>`;
 }
@@ -501,24 +563,27 @@ function flipDeckCard(button) {
   flipper.querySelector('.deck-front').setAttribute('aria-hidden',String(isFlipped));
   flipper.querySelector('.deck-back').setAttribute('aria-hidden',String(!isFlipped));
   button.setAttribute('aria-expanded',String(isFlipped));
-  button.setAttribute('aria-label',isFlipped?`翻回${button.dataset.cardName}的牌面`:`查看${button.dataset.cardName}的評分標準`);
+  button.setAttribute('aria-label',isFlipped?`翻回${button.dataset.cardName}的牌面`:`查看${button.dataset.cardName}的${button.dataset.ruleLabel}`);
 }
 function deck() {
-  const options = {all:'全部',...categoryNames, reversal:'反轉卡'};
+  const options = {all:'全部',...categoryNames, reversal:'反轉卡',event:'事件卡'};
   const descriptions = {
     skill:'直接比單項表現，像是輸出、承傷或助攻。',
     fun:'把幾項戰績放進公式，算出這場誰最符合卡名。',
     chaos:'比一個好笑的條件，像是誰的經濟末兩碼最接近 88，或誰的戰績最像同一個弟弟代打。',
-    reversal:'計分後生效，可能改變這局的分數，或調整當日總榜積分。'
+    reversal:'計分後生效，可能改變這局的分數，或調整當日總榜積分。',
+    event:`每筆新計分入帳後，有 ${eventChanceText} 機率翻出一張金牌。`
   };
   const which=cards.filter(item=>deckFilter==='all'||deckFilter===item.category);
   const possible=deckFilter==='all'||deckFilter==='reversal'?reversals:[];
-  const subtitle=descriptions[deckFilter] ?? `${cards.length} 張計分卡，另有 ${reversals.length} 張賽後反轉卡。點牌看梗和評分標準。`;
+  const events=deckFilter==='all'||deckFilter==='event'?eventCards:[];
+  const subtitle=descriptions[deckFilter] ?? `${cards.length} 張計分卡、${reversals.length} 張反轉卡和 ${eventCards.length} 張事件卡。點牌查看規則。`;
   return `${header('牌庫',subtitle)}
   <div class="filter" aria-label="牌庫分類">${Object.entries(options).map(([id,label])=>button(label,'filter',deckFilter===id?'secondary selected':'secondary',`data-filter="${id}" aria-pressed="${deckFilter===id}"`)).join('')}</div>
   <section class="deck-grid" aria-label="卡片規則">
   ${which.map(item=>tarotEntry(item,item.category)).join('')}
   ${possible.map(item=>tarotEntry(item,'reversal')).join('')}
+  ${events.map(item=>tarotEntry(item,'event')).join('')}
   </section>`;
 }
 function render(focus) {
@@ -531,7 +596,13 @@ function render(focus) {
     if(link.dataset.view==='history') link.setAttribute('href',historyHref(historyDate));
     if(link.dataset.view===view) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
   }
-  root.innerHTML=(storageIssue?`<p class="notice" role="status">${esc(storageIssue)}</p>`:'')+({play,history,deck}[view]());
+  const pending=unfinishedEvent();
+  const showEvent=pending&&(view==='play'||viewedRound()?.id===pending.id);
+  const reminder=pending&&!showEvent&&view==='history'
+    ? `<p class="notice">有尚未完成的事件。<a href="${historyHref(pending.match.date,pending.id)}">繼續事件</a></p>`
+    : '';
+  const content=showEvent?eventPlay(pending):({play,history,deck}[view]());
+  root.innerHTML=(storageIssue?`<p class="notice" role="status">${esc(storageIssue)}</p>`:'')+reminder+content;
   if(focus) requestAnimationFrame(()=>document.querySelector(focus)?.focus());
 }
 function localId() { return typeof crypto.randomUUID==='function' ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint32Array(4))].map(i=>i.toString(16)).join('-'); }
@@ -683,10 +754,9 @@ function animateReroll(round,current,complete,revealed) {
     rememberMatchCard(round,next.id);
   },complete);
 }
-function revealReversal(round) {
+function revealReversal(round,currentMatch=round===activeRound()?match:round?.match) {
   if(!round || reversalRevealed(round)) return;
   animateReversalDraw(()=>{
-    const currentMatch = round === activeRound() ? match : round.match;
     const pool = eligibleReversals(currentMatch,earlierRounds(round));
     const id=drawReversal(Math.random,pool);
     const card=reversals.find(item=>item.id===id) ?? null;
@@ -770,9 +840,19 @@ function save() {
     announce('請補齊這場各筆計分使用的戰績數字。');
     return;
   }
+  if (!updated) attachEvent(round);
   historyDate=match.date;
   edit=false; review=true;
-  persist(); render('#result-h'); announce(updated?'本局分數已更新。':'本局已入帳。');
+  showSavedScore(round,updated?'本局分數已更新。':'本局已入帳。');
+}
+function attachEvent(round) {
+  round.event = drawEvent(remainingMatchCards(round).length>0);
+  if (round.event) freshEventId=round.id;
+}
+function showSavedScore(round,message) {
+  persist();
+  render(round.event?.status==='sealed'?'#event-action':'#result-h');
+  announce(round.event?.status==='sealed'?`${message}金色事件出現了。`:message);
 }
 function sourceOfAdditionalScore() {
   const view=route();
@@ -783,29 +863,36 @@ function startAdditionalScore() {
   const view=route();
   const source=sourceOfAdditionalScore();
   if(!source?.saved||busy||additionalScores[view]||pendingInPlay(source)||historyDraft||!validMatch(source.match)) return;
-  const pool=remainingMatchCards(source);
-  animateScoreDraw(pool,()=>pickCard(pool),(card,unluckyField)=>{
-    additionalScores[view]={
-      id:localId(),matchId:matchId(source),sourceRoundId:source.id,match:structuredClone(source.match),cardId:card.id,
-      rollCallStart:pickRollCallStart(card.id,source.match),unluckyField,
-      reversalId:null,reversalSnapshot:null,scoringVersion,
-      overviewOnly:source.overviewOnly,revealed:false,saved:false
-    };
-    rememberMatchCard(source,card.id);
-  },()=>{
+  drawAdditionalScore(source,draft=>{additionalScores[view]=draft;},()=>{
     historyMessage='';
     render('#result-h');
     announce('已抽出本次計分的卡片，確認後會新增一筆積分。');
   });
+}
+function drawAdditionalScore(source,selectDraft,complete) {
+  const pool=remainingMatchCards(source);
+  animateScoreDraw(pool,()=>pickCard(pool),(card,unluckyField)=>{
+    selectDraft({
+      id:localId(),matchId:matchId(source),sourceRoundId:source.id,match:structuredClone(source.match),cardId:card.id,
+      rollCallStart:pickRollCallStart(card.id,source.match),unluckyField,
+      reversalId:null,reversalSnapshot:null,scoringVersion,
+      overviewOnly:source.overviewOnly,revealed:false,saved:false
+    });
+    rememberMatchCard(source,card.id);
+  },complete);
 }
 function saveAdditionalScore() {
   const view=route();
   const round=additionalScores[view];
   const source=sourceOfAdditionalScore();
   if(!round||!source?.saved||round.matchId!==matchId(source)||!commitRound(round,round.match)) return;
+  additionalScores[view]=null;
+  recordAdditionalScore(round,view);
+}
+function recordAdditionalScore(round,view) {
   delete round.sourceRoundId;
   state.rounds.push(round);
-  additionalScores[view]=null;
+  attachEvent(round);
   historyDate=round.match.date;
   if(view==='history'){
     window.history.replaceState(null,'',historyHref(historyDate,round.id));
@@ -815,7 +902,56 @@ function saveAdditionalScore() {
     match=structuredClone(round.match);
     edit=false; review=true;
   }
-  persist(); render('#result-h'); announce('新增的計分已入帳。');
+  showSavedScore(round,'新增的計分已入帳。');
+}
+function eventResultView(round) {
+  if (route()==='play' && matchId(activeRound())===matchId(round)) return 'play';
+  historyDate=round.match.date;
+  window.history.replaceState(null,'',historyHref(historyDate,round.id));
+  return 'history';
+}
+function openEvent() {
+  const round=unfinishedEvent();
+  if (round?.event.status!=='sealed') return;
+  const event=round.event;
+  if (event.id==='event-half-totals') {
+    event.status='done';
+  } else {
+    event.status='pending';
+    if (event.id==='event-void-score') {
+      event.originalCard=round.cardSnapshot?.name ?? cardDetails(round.cardId,round.scoringVersion ?? 1)?.name ?? '原計分卡';
+      rememberMatchCard(round,round.cardId);
+    }
+  }
+  delete state.tiebreak[boardKey(round.match.date,Boolean(round.match.example))];
+  persist();
+  if (event.status==='done') eventResultView(round);
+  render(event.status==='done'?'#result-h':'#event-heading');
+  const card=eventCards.find(item=>item.id===event.id);
+  announce(event.status==='done'?`${card.name}已生效，當日總榜減半。`:card.name);
+}
+function drawEventScore() {
+  const round=unfinishedEvent();
+  if (round?.event.status!=='pending'||round.event.draft||round.rerollId) return;
+  if (isVoidedScore(round)) animateReroll(round,round.match,()=>render('#result-h'));
+  else drawAdditionalScore(round,draft=>{round.event.draft=draft;},()=>render('#result-h'));
+}
+function confirmEventScore() {
+  const round=unfinishedEvent();
+  if (round?.event.status!=='pending') return;
+  if (isVoidedScore(round)) {
+    if (!round.rerollId||!commitRound(round,round.match)) return;
+    round.event.status='done';
+    eventResultView(round);
+    showSavedScore(round,'重抽計分已入帳。');
+    return;
+  }
+  const draft=round.event.draft;
+  if (!draft||!commitRound(draft,draft.match)) return;
+  round.event.status='done';
+  round.event.addedRoundId=draft.id;
+  delete round.event.draft;
+  recordAdditionalScore(draft,eventResultView(round));
 }
 function editHistoryRound(rerolling) {
   const round=viewedRound();
@@ -860,6 +996,8 @@ function saveHistoryRound() {
 root.addEventListener('click',event=>{
   const target=event.target.closest('[data-action]');
   if(!target||target.disabled) return;
+  const action=target.dataset.action;
+  if (unfinishedEvent()&&!['event-reveal','event-draw','event-reversal','event-confirm','filter','flip-card','match-stats-view'].includes(action)) return;
   const actions = {
     pick:()=>document.querySelector('#photos').click(),
     retry:runRecognition,
@@ -873,6 +1011,13 @@ root.addEventListener('click',event=>{
     'cancel-reroll':()=>{clearReroll(activeRound());persist();render('#result-h');},
     reveal:()=>revealReversal(activeRound()),
     save,
+    'event-reveal':openEvent,
+    'event-draw':drawEventScore,
+    'event-reversal':()=>{
+      const round=unfinishedEvent();
+      if (round?.event.status==='pending') revealReversal(round.event.draft ?? (round.rerollId?round:null),round.match);
+    },
+    'event-confirm':confirmEventScore,
     'additional-start':startAdditionalScore,
     'additional-reveal':()=>revealReversal(additionalScores[route()]),
     'additional-reroll':()=>{
@@ -890,7 +1035,10 @@ root.addEventListener('click',event=>{
       const round=viewedRound();
       if(round) historyStatsGroup=group;
       else matchStatsGroup=group;
-      document.querySelector('#match-stats').outerHTML=round ? matchStatsPanel(round.match,group,true) : matchStatsPanel();
+      const pending=unfinishedEvent();
+      document.querySelector('#match-stats').outerHTML=pending&&(route()==='play'||pending.id===round?.id)
+        ? matchStatsPanel(pending.match,group)
+        : round ? matchStatsPanel(round.match,group,true) : matchStatsPanel();
       document.querySelector(`[data-stats-group="${group}"]`)?.focus({preventScroll:true});
     },
     'history-edit':()=>editHistoryRound(false),
@@ -904,7 +1052,7 @@ root.addEventListener('click',event=>{
       render(`[data-action="${action}"]`);
     }
   };
-  actions[target.dataset.action]?.();
+  actions[action]?.();
 });
 function applyField(input) {
   const field=input.dataset.field;

@@ -239,6 +239,11 @@ progress::-moz-progress-bar{background:var(--wine)}
 .atlas-player-bonus-duck{background-image:url("art/player-bonus-duck.jpg")}
 .atlas-player-bonus-protein{background-image:url("art/player-bonus-protein.jpg")}
 .atlas-player-bonus-bun{background-image:url("art/player-bonus-bun.jpg")}
+.atlas-gold-release{background-size:100% 100%;background-position:center}
+.atlas-event-extra-score{background-image:url("art/event-extra-score.jpg")}
+.atlas-event-void-score{background-image:url("art/event-void-score.jpg")}
+.atlas-event-half-totals{background-image:url("art/event-half-totals.jpg")}
+.atlas-late-third{background-image:url("art/reversal-late-third.jpg")}
 .tarot-frame{--plate:#f4e7cd;--ornament:#844a32;--plate-ink:#483024;position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--ornament);border-radius:13px;padding:11px 11px 10px;background:var(--plate);color:var(--plate-ink)}
 .tarot-frame::after{content:"";position:absolute;inset:5px;z-index:1;border:1px solid var(--ornament);border-radius:8px;opacity:.66;pointer-events:none}
 .tarot-frame .tarot-art{border:1px solid color-mix(in srgb,var(--ornament) 52%,transparent);border-radius:5px}
@@ -246,6 +251,7 @@ progress::-moz-progress-bar{background:var(--wine)}
 .tarot-fun{--plate:#20496e;--ornament:#91b8d7;--plate-ink:#f1f8ff;--back-label:#c6e4ff}
 .tarot-chaos{--plate:#232126;--ornament:#a3a0a9;--plate-ink:#f7f4fb;--back-label:#dbd4df}
 .tarot-reversal{--plate:#543365;--ornament:#be9acb;--plate-ink:#fff3ff;--back-label:#eed0ff}
+.tarot-event{--plate:linear-gradient(135deg,#473015,#624518 48%,#493216 52%,#392511);--ornament:#e3c37e;--plate-ink:#fff0ce;--back-label:#f3d79c}
 .tarot-caption{display:grid;place-items:center;padding:8px 2px 4px;text-align:center;min-height:56px}
 .tarot-caption h2,.deck-back-title,.result-intro-copy h2{font-family:var(--card-title);font-weight:400;letter-spacing:.045em;overflow-wrap:anywhere}
 .tarot-caption h2{font-size:1.45rem;line-height:1.26;text-wrap:balance}
@@ -260,6 +266,77 @@ progress::-moz-progress-bar{background:var(--wine)}
 .tarot-reversal-note{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center}
 .tarot-reversal-note .tarot-art{border-radius:5px;border:2px solid var(--plate)}
 .reversal-bonuses{margin-top:4px;font-weight:650}
+.event-stage{
+  display:grid;
+  justify-items:center;
+  gap:17px;
+  padding:clamp(20px,5vw,36px);
+  border:1px solid #a67839;
+  border-radius:var(--radius);
+  background:radial-gradient(ellipse at 52% 70%,#51331e,#302319 70%);
+  color:#fff0ce;
+}
+.event-stage h2{font:400 clamp(1.65rem,5vw,2.35rem)/1.2 var(--card-title)}
+.event-stage p{margin:8px 0;color:#f5dfba}
+.event-punch{font-weight:750}
+.event-open{grid-template-columns:clamp(85px,19vw,144px) minmax(0,1fr);justify-items:stretch;align-items:center}
+.event-open .btn{margin-top:8px}
+.event-face{width:100%;animation:reveal .33s ease-out both}
+.gold-sealed{
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  gap:14px;
+  width:clamp(128px,33vw,178px);
+  aspect-ratio:4/5;
+  font:400 1.18rem var(--card-title);
+  box-shadow:0 12px 23px #180f098c,inset 0 0 22px #f3d58236;
+}
+.gold-seal{
+  display:grid;
+  place-items:center;
+  width:62px;
+  aspect-ratio:1;
+  border:1px solid #e7c57b;
+  border-radius:50%;
+  outline:1px solid #a98344;
+  outline-offset:5px;
+  background:radial-gradient(circle at 30% 22%,#f7dfa2,#c09042 75%);
+  color:#3d2914;
+}
+.gold-seal .icon{width:30px;height:30px}
+.event-arrival .gold-sealed{animation:gold-arrival .58s .22s cubic-bezier(.2,.78,.24,1) both}
+.event-arrival .gold-sealed::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(115deg,transparent 44%,#ffedb2a8 52%,transparent 61%) 150% 0/240% 100% no-repeat;
+  animation:gold-sheen .78s .34s ease-out both;
+}
+.event-board-glint > :first-child{animation:gold-board .86s ease-out}
+.event-notice{
+  display:grid;
+  grid-template-columns:64px minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+  padding:10px 12px;
+  margin:10px 0;
+  border:1px solid #c6a15a;
+  border-radius:10px;
+  background:#f4e5bb;
+  color:#432f17;
+  font-size:14px;
+}
+.event-notice p{margin-top:3px}
+.event-thumbnail{padding:5px}
+.event-thumbnail::after{inset:2px}
+@keyframes gold-arrival{from{opacity:0;transform:translateY(15px) rotateY(-17deg) scale(.92)}to{opacity:1;transform:none}}
+@keyframes gold-sheen{from{background-position:150% 0}to{background-position:-70% 0}}
+@keyframes gold-board{0%,100%{box-shadow:none}42%{box-shadow:0 0 0 2px #d7a742,0 4px 26px #c2863d60}}
+@media(prefers-reduced-motion:reduce){
+  .event-arrival .gold-sealed,.event-arrival .gold-sealed::before,.event-board-glint > :first-child,.event-face{animation:none}
+}
 .cardback{border-radius:12px}
 .cardback .back-emblem{width:76%;opacity:.9;filter:grayscale(1) invert(1) contrast(1.28) sepia(.4);mix-blend-mode:screen;z-index:1}
 .cardback::before{border-radius:8px}

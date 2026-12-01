@@ -1,3 +1,5 @@
+import {isVoidedScore} from './events.mjs?v=gold-events-20';
+
 export const players = [
   { id: 'duck', name: '南山鴨霸天王', color: 'brick' },
   { id: 'trade', name: '內線交易大師', color: 'ochre' },
@@ -23,6 +25,8 @@ export const categoryNames = { skill: '實力卡', fun: '趣味卡', chaos: '混
 export const dateInTaipei = () => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei'}).format(new Date());
 const number = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 2});
 export const fmt = value => Number.isFinite(value) ? number.format(value) : '—';
+const totalNumber = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 8});
+export const fmtTotal = value => totalNumber.format(value);
 export const scoringVersion = 5;
 
 export const scoringRows = match => match.rows.filter(row => !match.scoringIds || match.scoringIds.includes(row.id));
@@ -260,6 +264,14 @@ export const reversals = [
     pointsNote: '依本局人數發基本分。五人局 5／4／3／2／1 分。四人局 4／3／2／1 分。助攻獎勵皆為 2 分。'
   },
   {id:'even-number-pickup',name:'雙號取餐',points:[5,5,3,3,1], description:'當局原始第 2 名、第 4 名各加 1 分；並列者平分佔用名次的反轉後配分。', punch:'請 2 號、4 號取餐。1 號，你的還在做。'},
+  {
+    id: 'late-third',
+    name: '33來遲',
+    dailyBonuses: [0,0,2,0,0],
+    description: '本筆積分入帳後，當日總榜第 3 名加 2 分。',
+    punch: '我不是遲到，我是壓軸領獎。',
+    pointsNote: '四人局、五人局皆適用。共同占到第 3 名的並列者平分這 2 分。'
+  },
   playerBonusCard('trade','台北PM TEAM的艾瑞克','台北團隊核准，三分直接入帳。'),
   playerBonusCard('granny','KEN掐拿卡','瞄準了，掐住了，三分拿到了。'),
   playerBonusCard('duck','我是LEO，你可以叫我MARK','名字可以換，這三分記我帳上。'),
@@ -272,7 +284,7 @@ export const isDailyReversal = reversal => Boolean(reversal?.dailyBonuses || rev
 export function eligibleReversals(match, earlierRounds = []) {
   const eligiblePlayers = new Set(scoringRows(match).map(row=>row.id));
   for (const round of earlierRounds) {
-    if (!round.saved || round.match.date !== match.date || Boolean(round.match.example) !== Boolean(match.example)) continue;
+    if (!round.saved || isVoidedScore(round) || round.match.date !== match.date || Boolean(round.match.example) !== Boolean(match.example)) continue;
     for (const result of recordedResults(round)) eligiblePlayers.add(result.id);
   }
   return reversals.filter(({dailyEffect})=>dailyEffect?.type !== 'player-bonus' || eligiblePlayers.has(dailyEffect.playerId));
@@ -347,70 +359,74 @@ const rankTotals = totals => Object.values(totals)
   .map(player=>({...player,total:rounded(player.total)}))
   .sort((a,b)=>b.total-a.total);
 
-export function settleDay(rounds, date) {
-  const games = rounds.filter(round=>round.saved && round.match.date===date);
-  const bonusesByRound = new Map();
-  if (!games.length) return {totals:[],bonusesByRound};
+function applyDailyReversal(round, reversal, totals) {
+  if (reversal.dailyEffect?.type === 'player-bonus') {
+    const {playerId,points} = reversal.dailyEffect;
+    const player = totals[playerId];
+    if (!player) return [];
+    player.total = rounded(player.total + points);
+    return [{id:player.id,name:player.name,bonus:points}];
+  }
 
+  const ranking = rankTotals(totals);
+  if (reversal.dailyEffect?.type === 'limit-lead') {
+    if (ranking.length < 2) return [];
+    const excess = rounded(ranking[0].total-ranking[1].total-reversal.dailyEffect.maxLead);
+    if (excess <= 0) return [];
+    const {id,name} = ranking[0];
+    totals[id].total = rounded(totals[id].total-excess);
+    return [{id,name,bonus:-excess}];
+  }
+
+  const bonuses = reversal.id === 'big-comeback' && round.match.scoringIds
+    ? ranking.map((_, index) => index === ranking.length - 1 ? 3 : index === ranking.length - 2 ? 2 : 0)
+    : reversal.dailyBonuses;
+  const awards = [];
+  let start = 0;
+  while (start < ranking.length) {
+    let end = start + 1;
+    while (end < ranking.length && ranking[end].total===ranking[start].total) end++;
+    const bonus = average(bonuses,start,end);
+    if (bonus !== 0) {
+      for (const {id,name} of ranking.slice(start,end)) {
+        totals[id].total += bonus;
+        awards.push({id,name,bonus});
+      }
+    }
+    start = end;
+  }
+  return awards;
+}
+
+export function settleDay(rounds, date) {
+  const bonusesByRound = new Map();
+  const eventChangesByRound = new Map();
   const totals = {};
-  for (const round of games) {
+  for (const round of rounds) {
+    if (!round.saved || round.match.date!==date || isVoidedScore(round)) continue;
     const results = recordedResults(round);
+    if (!results.length) continue;
     for (const result of results) {
       const player = players.find(item => item.id === result.id);
-      if (player && !totals[player.id]) totals[player.id] = {...player, total:0};
-    }
-    for (const result of results) {
-      if (totals[result.id]) totals[result.id].total += result.final;
+      if (!player) continue;
+      totals[player.id] ??= {...player, total:0};
+      totals[player.id].total += result.final;
     }
 
     const reversal = round.reversalSnapshot ?? reversals.find(card=>card.id===round.reversalId);
-    if (!isDailyReversal(reversal) || !results.length) continue;
-
-    const awards = [];
-    if (reversal.dailyEffect?.type === 'player-bonus') {
-      const {playerId,points} = reversal.dailyEffect;
-      const player = totals[playerId];
-      if (player) {
-        player.total = rounded(player.total + points);
-        awards.push({id:player.id,name:player.name,bonus:points});
-      }
-      bonusesByRound.set(round.id,awards);
-      continue;
+    if (reversal?.dailyBonuses || ['player-bonus','limit-lead'].includes(reversal?.dailyEffect?.type)) {
+      bonusesByRound.set(round.id,applyDailyReversal(round,reversal,totals));
     }
-
-    const ranking = rankTotals(totals);
-    if (reversal.dailyEffect?.type === 'limit-lead') {
-      if (ranking.length >= 2) {
-        const excess = rounded(ranking[0].total-ranking[1].total-reversal.dailyEffect.maxLead);
-        if (excess > 0) {
-          const {id,name} = ranking[0];
-          totals[id].total = rounded(totals[id].total-excess);
-          awards.push({id,name,bonus:-excess});
-        }
-      }
-      bonusesByRound.set(round.id,awards);
-      continue;
+    if (round.event?.id==='event-half-totals' && round.event.status==='done') {
+      const changes = Object.values(totals).map(player=>{
+        const before = rounded(player.total);
+        player.total = rounded(before/2);
+        return {id:player.id,name:player.name,before,after:player.total};
+      });
+      eventChangesByRound.set(round.id,changes);
     }
-    if (!reversal.dailyBonuses) continue;
-    let start = 0;
-    while (start < ranking.length) {
-      let end = start + 1;
-      while (end < ranking.length && ranking[end].total===ranking[start].total) end++;
-      const bonuses = reversal.id === 'big-comeback' && round.match.scoringIds
-        ? ranking.map((_, index) => index === ranking.length - 1 ? 3 : index === ranking.length - 2 ? 2 : 0)
-        : reversal.dailyBonuses;
-      const bonus = average(bonuses,start,end);
-      if (bonus !== 0) {
-        for (const {id,name} of ranking.slice(start,end)) {
-          totals[id].total += bonus;
-          awards.push({id,name,bonus});
-        }
-      }
-      start = end;
-    }
-    bonusesByRound.set(round.id,awards);
   }
-  return {totals:rankTotals(totals),bonusesByRound};
+  return {totals:rankTotals(totals),bonusesByRound,eventChangesByRound};
 }
 
 export const dailyTotals = (rounds,date) => settleDay(rounds,date).totals;
