@@ -1,8 +1,8 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, dateInTaipei, fmt, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=player-bonus';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=imperial-dragon-name';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
 import {tarotArt} from './tarot.mjs?v=player-bonus';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=player-bonus';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=imperial-dragon-name';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',

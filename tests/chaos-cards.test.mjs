@@ -14,7 +14,7 @@ const four = {...match,scoringIds:['0','1','2','3']};
 const ids = ['imperial-nine-five','copy-paste','rewind-ledger','decimal-revolt','unlucky-draw'];
 const points = results => results.map(({id,value,base}) => [id,value,base]);
 
-test('九五至尊逐位計數，59,925 和 90,515 共出現 7 次', () => {
+test('雙龍拱日逐位計數，59,925 和 90,515 共出現 7 次', () => {
   assert.deepEqual(points(settle(match,'imperial-nine-five')),[['0',7,5],['1',4,4],['3',3,3],['4',1,2],['2',0,1]]);
 });
 
