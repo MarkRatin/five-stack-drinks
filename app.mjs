@@ -1,8 +1,8 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, dateInTaipei, fmt, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=brother-stand-in';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=player-bonus';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
-import {tarotArt} from './tarot.mjs?v=brother-stand-in';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=brother-stand-in';
+import {tarotArt} from './tarot.mjs?v=player-bonus';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=player-bonus';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -68,6 +68,10 @@ function rememberMatchCard(round, cardId) {
 }
 const boardKey = (date,example) => example ? 'example-'+date : date;
 const boardRounds = (date,example) => savedOn(date).filter(round=>round.match.example===example);
+function earlierRounds(round) {
+  const index = state.rounds.findIndex(item=>item.id===round.id);
+  return index === -1 ? state.rounds : state.rounds.slice(0,index);
+}
 const signed = () => match && validMatch(match);
 const route = () => {
   const view = location.hash.slice(1).split('?')[0];
@@ -253,9 +257,7 @@ function reversalNotice(round,reversal,results,currentMatch,preview) {
 
   let bonuses = '';
   if(isDailyReversal(reversal) && results.length) {
-    const roundIndex = state.rounds.findIndex(item=>item.id===round.id);
-    const prior = state.rounds.slice(0,roundIndex===-1?state.rounds.length:roundIndex)
-      .filter(item=>item.match.example===Boolean(currentMatch.example));
+    const prior = earlierRounds(round).filter(item=>Boolean(item.match.example)===Boolean(currentMatch.example));
     const current = {...round, match:currentMatch, results, saved:true, reversalId:reversal.id, reversalSnapshot:reversal};
     const awards = settleDay([...prior,current],currentMatch.date).bonusesByRound.get(round.id) ?? [];
     const label = preview ? '確認入帳時的當日總榜調整' : '當日總榜調整';
@@ -467,10 +469,12 @@ function tarotEntry(item, category) {
   const fourPoints = {chosen:'1／3／4／2',reverse:'1／2／3／4',swap:'1／3／2／4',
     'team-double':'8／6／4／2','empty-promise':'0／0／0／0','small-comeback':'4／3／3／3',
     'even-number-pickup':'4／4／2／2'};
-  const fourPlayerDailyNote = item.id === 'big-comeback' ? '四人場大翻盤由當日總榜最後兩名獲得加分。' : '';
+  const fivePlayerPoints = item.points?.join('／') ?? '5／4／3／2／1';
+  const fourPlayerPoints = category === 'reversal' ? fourPoints[item.id] : '4／3／2／1';
+  const rankOrder = category === 'reversal' ? '按當局原始名次配分。' : '依名次配分。';
   const points = item.pointsNote ?? (item.dailyBonuses
-    ? '總榜並列者平分占用名次的加分或扣分。' + fourPlayerDailyNote
-    : `${category==='reversal'?'當局原始第 ':'第 '}1 到第 5 名依序得 ${item.points?.join('／') ?? '5／4／3／2／1'} 分。${category==='reversal'&&fourPoints[item.id]?`四人時依序得 ${fourPoints[item.id]} 分。`:category==='reversal'?'':'四人時依序得 4／3／2／1 分。'}並列者平分占用名次的分數。`);
+    ? '總榜並列者平分所占名次的加分或扣分。'
+    : `${rankOrder}五人局 ${fivePlayerPoints} 分。${fourPlayerPoints?`四人局 ${fourPlayerPoints} 分。`:''}並列者平分所占名次的分數。`);
   return `<article class="tarot-entry" aria-label="${esc(type)}">
     <div class="deck-flipper">
       <div class="deck-faces">
@@ -682,7 +686,9 @@ function animateReroll(round,current,complete,revealed) {
 function revealReversal(round) {
   if(!round || reversalRevealed(round)) return;
   animateReversalDraw(()=>{
-    const id=drawReversal();
+    const currentMatch = round === activeRound() ? match : round.match;
+    const pool = eligibleReversals(currentMatch,earlierRounds(round));
+    const id=drawReversal(Math.random,pool);
     const card=reversals.find(item=>item.id===id) ?? null;
     if(round.rerollId) {
       round.rerollReversalId=id;
@@ -693,7 +699,7 @@ function revealReversal(round) {
       round.revealed=true;
     }
     persist();
-    return card ? {...card,description:reversalText(card,round.match)} : null;
+    return card ? {...card,description:reversalText(card,currentMatch)} : null;
   },card=>{
     render('#result-h');
     announce(card?'反轉卡已抽出。':'這次沒有觸發反轉卡。');

@@ -54,7 +54,7 @@ export function tarotArt(id, className = '') {
   if (['teamfight-opener','hit-and-run','all-five-pass','human-punching-bag'].includes(id)) {
     return `<span class="tarot-art atlas-new-fun atlas-${id} ${className}" aria-hidden="true"></span>`;
   }
-  if (['leader-tax','good-deeds','even-number-pickup'].includes(id)) {
+  if (['leader-tax','good-deeds','even-number-pickup','player-bonus-trade','player-bonus-granny','player-bonus-duck','player-bonus-protein','player-bonus-bun'].includes(id)) {
     return `<span class="tarot-art atlas-new-reversal atlas-${id} ${className}" aria-hidden="true"></span>`;
   }
   if (['operator-zero','too-long','roll-call','imperial-nine-five','copy-paste','rewind-ledger','decimal-revolt','unlucky-draw','brother-stand-in'].includes(id)) {

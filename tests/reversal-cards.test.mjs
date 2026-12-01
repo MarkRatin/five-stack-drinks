@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sample, settle, settleDay, reversals, drawReversal, players} from '../rules.mjs';
+import {sample, settle, settleDay, reversals, drawReversal, eligibleReversals, players} from '../rules.mjs';
 
 const ids = players.map(player=>player.id);
 const date = '2026-11-25';
@@ -92,4 +92,38 @@ test('反轉卡觸發機率為 50%，新卡都可被抽中',()=>{
     let count=0;
     assert.equal(drawReversal(()=>count++===0 ? 0 : (index+0.1)/reversals.length),id);
   }
+});
+
+test('指定隊友反轉：只給固定對象當日總分加 3，當局原分與並列照舊',()=>{
+  for (const {id,name} of players) {
+    const card = reversal(`player-bonus-${id}`);
+    const snapshot = JSON.parse(JSON.stringify(card));
+    const current = savedRound('current',[3,3,3,3,3],snapshot);
+    assert.deepEqual(settleCard(match(),card.id),settleCard(match(),null));
+    const {bonusesByRound,...result} = settleDay([current],date);
+    assert.deepEqual(bonusesByRound.get('current'),[{id,name,bonus:3}]);
+    assert.deepEqual(totals(result),Object.fromEntries(ids.map(playerId=>[playerId,playerId===id?6:3])));
+  }
+});
+
+test('指定隊友反轉：四人局檢查缺席者是否先前已入同一個當日榜',()=>{
+  const game = {...match({count:4}),date};
+  const granny = reversal('player-bonus-granny');
+  const prior = savedRound('prior',[5,4,3,2,1]);
+  assert.equal(eligibleReversals(game).includes(granny),false);
+  assert.equal(eligibleReversals(game,[{...prior,saved:false}]).includes(granny),false);
+  assert.equal(eligibleReversals(game,[{...prior,match:{date:'2026-11-24'}}]).includes(granny),false);
+  assert.equal(eligibleReversals(game,[{...prior,match:{date,example:!game.example}}]).includes(granny),false);
+
+  prior.match.example = game.example;
+  const pool = eligibleReversals(game,[prior]);
+  const drawRoll = (pool.indexOf(granny)+0.5)/pool.length;
+  let rolls = [0.49,drawRoll];
+  assert.equal(drawReversal(()=>rolls.shift(),pool),granny.id);
+  assert.equal(drawReversal(()=>0.50,pool),null);
+
+  const current = savedRound('current',[4,3,2,1],granny);
+  assert.equal(totals(settleDay([prior,current],date)).granny,4);
+  assert.equal(totals(settleDay([current],date)).granny,undefined);
+  assert.equal(totals(settleDay([prior,{...current,reversalId:null,reversalSnapshot:null}],date)).granny,1);
 });

@@ -201,21 +201,47 @@ function findCard(id,version) {
 
 const basePoints = [5,4,3,2,1];
 
+function playerBonusCard(playerId, name, punch) {
+  const player = players.find(player => player.id === playerId);
+  return {
+    id: `player-bonus-${playerId}`,
+    name,
+    dailyEffect: {type:'player-bonus', playerId, points:3},
+    description: `本局積分入帳後，${player.name}的當日總分加 3 分。`,
+    punch,
+    pointsNote: '四人局、五人局皆適用。指定隊友本局有計分，或先前已入當日總榜時，此牌可抽。'
+  };
+}
+
 export const reversals = [
   {id:'chosen',name:'天選之人',points:[2,4,5,3,1], description:'當局原始第 3 名拿下當局最高分。', punch:'前兩名還在比誰強，第三名已經被叫去領獎。'},
   {id:'reverse',name:'命運逆轉',points:[1,2,3,4,5], description:'當局的積分順序整張翻過來。', punch:'排行榜倒著念，原本墊底的人突然站上第一。'},
-  {id:'swap',name:'首尾互換',points:[1,4,3,2,5], description:'當局第 1 名和第 5 名交換分數，其他名次照原分。', punch:'第一名跟最後一名換座位，中間三位請坐好。'},
-  {id:'team-double',name:'全隊加倍',points:basePoints.map(points=>points*2), description:'五人的當局基本分都乘以 2。', punch:'全隊都抽中雙倍券，這場每個人都領兩份。'},
-  {id:'big-comeback',name:'大翻盤',dailyBonuses:[0,0,0,2,3], description:'當局基本分入帳後，當日累積總榜第 5 名加 3 分，第 4 名加 2 分。', punch:'總榜後段收到追分券，前排先別急著慶祝。'},
-  {id:'first-loser',name:'第二名是頭號輸家',dailyBonuses:[0,-3,0,0,0], description:'當局基本分入帳後，當日累積總榜第 2 名扣 3 分。', punch:'差一點就是第一名，結果先收到扣分通知。'},
-  {id:'empty-promise',name:'你懂我意思？',points:[0,0,0,0,0],description:'這次計分五人都得 0 分。',punch:'分數開得天花亂墜，兌現的時候，支票竟然是空白的。'},
-  {id:'small-comeback',name:'小翻盤',points:[5,4,3,3,3], description:'當局第 5 名加 2 分，第 4 名加 1 分。', punch:'這局後兩名有安慰獎，越後面補得越多。'},
+  {id:'swap',name:'首尾互換',points:[1,4,3,2,5], description:'當局第 1 名和最後一名交換分數，其他名次照原分。', punch:'第一名跟最後一名換座位，中間的人請坐好。'},
+  {id:'team-double',name:'全隊加倍',points:basePoints.map(points=>points*2), description:'所有計分成員的當局基本分都乘以 2。', punch:'全隊都抽中雙倍券，這場每個人都領兩份。'},
+  {
+    id: 'big-comeback',
+    name: '大翻盤',
+    dailyBonuses: [0,0,0,2,3],
+    description: '本局積分入帳後，當日總榜最後一名加 3 分，倒數第二名加 2 分。',
+    punch: '總榜後段收到追分券，前排先別急著慶祝。',
+    pointsNote: '四人局、五人局皆適用，以當時完整的總榜判定。並列者平分所占名次的加分。'
+  },
+  {
+    id: 'first-loser',
+    name: '第二名是頭號輸家',
+    dailyBonuses: [0,-3,0,0,0],
+    description: '本局積分入帳後，當日總榜第 2 名扣 3 分。',
+    punch: '差一點就是第一名，結果先收到扣分通知。',
+    pointsNote: '四人局、五人局皆適用，以當時完整的總榜判定。並列者平分所占名次的扣分。'
+  },
+  {id:'empty-promise',name:'你懂我意思？',points:[0,0,0,0,0],description:'這次所有計分成員都得 0 分。',punch:'分數開得天花亂墜，兌現的時候，支票竟然是空白的。'},
+  {id:'small-comeback',name:'小翻盤',points:[5,4,3,3,3], description:'當局最後一名加 2 分，倒數第二名加 1 分。', punch:'這局後兩名有安慰獎，越後面補得越多。'},
   {
     id: 'mirror-coronation',
     name: '倒影加冕',
     description: '當局最後一名追平原第一名實拿的基本分。若末位並列，並列者都追平。',
     punch: '鏡前是小兵，鏡裡已經戴上王冠。',
-    pointsNote: '無並列時，五人場依原始名次得 5／4／3／2／5 分，四人場得 4／3／2／4 分。'
+    pointsNote: '無並列時，依原始名次配分。五人局 5／4／3／2／5 分。四人局 4／3／2／4 分。'
   },
   {
     id: 'leader-tax',
@@ -223,7 +249,7 @@ export const reversals = [
     dailyEffect: {type:'limit-lead',maxLead:3},
     description: '當局積分入帳後，若總榜第一名領先第二名超過 3 分，從第一名扣掉全部超出的分數；差距在 3 分以內照原分。',
     punch: '三分以內免稅，超出的全部上繳。',
-    pointsNote: '總榜第一名與第二名並列或相差不超過 3 分時，不扣分。'
+    pointsNote: '四人局、五人局皆適用，以當時完整的總榜判定。'
   },
   {
     id: 'good-deeds',
@@ -231,12 +257,26 @@ export const reversals = [
     matchBonus: {field:'assists',points:2},
     description: '本局計分成員中，助攻最多的人加 2 分；並列最多者平分這 2 分。全員零助攻時照原分。',
     punch: '人頭讓給你，老天有看到。',
-    pointsNote: '先按原始名次配分，再將 2 分獎勵平均分給助攻最多的計分成員。'
+    pointsNote: '依本局人數發基本分。五人局 5／4／3／2／1 分。四人局 4／3／2／1 分。助攻獎勵皆為 2 分。'
   },
-  {id:'even-number-pickup',name:'雙號取餐',points:[5,5,3,3,1], description:'當局原始第 2 名、第 4 名各加 1 分；並列者平分佔用名次的反轉後配分。', punch:'請 2 號、4 號取餐。1 號，你的還在做。'}
+  {id:'even-number-pickup',name:'雙號取餐',points:[5,5,3,3,1], description:'當局原始第 2 名、第 4 名各加 1 分；並列者平分佔用名次的反轉後配分。', punch:'請 2 號、4 號取餐。1 號，你的還在做。'},
+  playerBonusCard('trade','台北PM TEAM的艾瑞克','台北團隊核准，三分直接入帳。'),
+  playerBonusCard('granny','KEN掐拿卡','瞄準了，掐住了，三分拿到了。'),
+  playerBonusCard('duck','我是LEO，你可以叫我MARK','名字可以換，這三分記我帳上。'),
+  playerBonusCard('protein','楊士德瑞克卡','頭盔戴好，龍幫你把三分守住。'),
+  playerBonusCard('bun','蓋布瑞爾卡','這封信只有一個收件人，裡面裝了三分。')
 ];
 
 export const isDailyReversal = reversal => Boolean(reversal?.dailyBonuses || reversal?.dailyEffect);
+
+export function eligibleReversals(match, earlierRounds = []) {
+  const eligiblePlayers = new Set(scoringRows(match).map(row=>row.id));
+  for (const round of earlierRounds) {
+    if (!round.saved || round.match.date !== match.date || Boolean(round.match.example) !== Boolean(match.example)) continue;
+    for (const result of recordedResults(round)) eligiblePlayers.add(result.id);
+  }
+  return reversals.filter(({dailyEffect})=>dailyEffect?.type !== 'player-bonus' || eligiblePlayers.has(dailyEffect.playerId));
+}
 
 const hasCardData = (item,match,overviewOnly=false) => item.fields.every(field =>
   (!overviewOnly || groups.overview.includes(field)) && match.rows.every(row=>Number.isFinite(row[field])));
@@ -245,7 +285,7 @@ export const eligibleCards = (match, overviewOnly = false) => cards.filter(item=
 const choose = (array, random) => array[Math.floor(random() * array.length)];
 export const pickUnluckyField = (cardId,random = Math.random) => cardId===unluckyCardId ? choose(unluckyFields,random) : undefined;
 export const reversalChance = 0.5;
-export const drawReversal = (random = Math.random) => random() < reversalChance ? choose(reversals, random).id : null;
+export const drawReversal = (random = Math.random, pool = reversals) => random() < reversalChance ? choose(pool, random).id : null;
 
 export function cardDetails(id,version=scoringVersion) {
   const card = findCard(id,version);
@@ -326,8 +366,19 @@ export function settleDay(rounds, date) {
     const reversal = round.reversalSnapshot ?? reversals.find(card=>card.id===round.reversalId);
     if (!isDailyReversal(reversal) || !results.length) continue;
 
-    const ranking = rankTotals(totals);
     const awards = [];
+    if (reversal.dailyEffect?.type === 'player-bonus') {
+      const {playerId,points} = reversal.dailyEffect;
+      const player = totals[playerId];
+      if (player) {
+        player.total = rounded(player.total + points);
+        awards.push({id:player.id,name:player.name,bonus:points});
+      }
+      bonusesByRound.set(round.id,awards);
+      continue;
+    }
+
+    const ranking = rankTotals(totals);
     if (reversal.dailyEffect?.type === 'limit-lead') {
       if (ranking.length >= 2) {
         const excess = rounded(ranking[0].total-ranking[1].total-reversal.dailyEffect.maxLead);
