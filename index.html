@@ -7,12 +7,33 @@
   <meta name="description" content="五排戰績截圖、翻牌計分及每日排行榜。">
   <title>五排飲料局</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=chaos-art-3">
+  <link rel="stylesheet" href="style.css?v=tarot-parchment">
   <link rel="stylesheet" href="draw/astrolabe.css">
   <link rel="stylesheet" href="draw/ritual.css?v=five-chaos-cards">
-  <script type="module" src="app.mjs?v=five-chaos-cards"></script>
+  <script type="module" src="app.mjs?v=brother-stand-in"></script>
 </head>
 <body>
+  <svg class="art-filters" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="tarot-parchment" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <!-- Soft mask for the light, warm paper. The darker engraved lines keep their color. -->
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0
+                                                                0 0 0 0 0
+                                                                0 0 0 0 0
+                                                                7.846 1.962 0 0 -7.923"/>
+        <feComponentTransfer result="paper-mask">
+          <feFuncA type="table" tableValues="0 0.06 0.35 0.8 1"/>
+        </feComponentTransfer>
+        <!-- Keep a little of the original lightness variation for the paper grain. -->
+        <feColorMatrix in="SourceGraphic" type="matrix" values=".25 .05 0 0 .698
+                                                                .25 .05 0 0 .627
+                                                                .25 .05 0 0 .529
+                                                                0 0 0 1 0"/>
+        <feComposite in2="paper-mask" operator="in"/>
+        <feComposite in2="SourceGraphic" operator="over"/>
+      </filter>
+    </defs>
+  </svg>
   <header class="top">
     <div class="wrap top-inner">
       <a class="brand" href="#play" aria-label="五排飲料局，回到本局">

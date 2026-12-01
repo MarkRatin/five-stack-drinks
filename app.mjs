@@ -1,8 +1,8 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, dateInTaipei, fmt, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=five-chaos-cards';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=brother-stand-in';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
-import {tarotArt} from './tarot.mjs?v=five-chaos-cards';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=five-chaos-cards';
+import {tarotArt} from './tarot.mjs?v=brother-stand-in';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=brother-stand-in';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -271,7 +271,23 @@ function resultPanel(round,card,currentMatch,results,actions,preview,scoreLabel=
     const displayReversal=reversalRevealed(round)&&reversal;
     const revealedRule=card.id==='unlucky-draw' ? unluckyRule(selectedUnluckyField(round)) : '';
     const playersById = new Map(currentMatch.rows.map(row=>[row.id,row]));
-    const displayCardMetric = row => card.id==='last-hit-share' ? lastHitMetric(row,playersById.get(row.id),currentMatch) : esc(Number.isFinite(row.value)?fmt(row.value)+card.unit:'零擊殺');
+    const isBrotherCard=card.id==='brother-stand-in';
+    const closestToLast=isBrotherCard ? results.findLast(row=>row.value>=0)?.value : undefined;
+    const singleLastPlayer=isBrotherCard && results.filter(row=>row.value<0).length===1;
+    const displayCardMetric = row => {
+      if (card.id==='last-hit-share') return lastHitMetric(row,playersById.get(row.id),currentMatch);
+      if (isBrotherCard) {
+        if (row.value<0) return '評分墊底';
+        return `戰績差 ${fmt(row.value)}`;
+      }
+      return esc(Number.isFinite(row.value)?fmt(row.value)+card.unit:'零擊殺');
+    };
+    const renderPlayerNote = row => {
+      const hero=esc(playersById.get(row.id)?.hero||'未記錄英雄');
+      if (closestToLast===undefined) return hero;
+      if (row.value<0 ? !singleLastPlayer : row.value!==closestToLast) return hero;
+      return `${hero} · 疑似同一個弟弟`;
+    };
     const isReroll=Boolean(round.rerollId);
 
     return `<section class="panel pad" id="result" aria-labelledby="result-h">
@@ -287,7 +303,7 @@ function resultPanel(round,card,currentMatch,results,actions,preview,scoreLabel=
       ${isReroll&&round.saved?'<p class="notice">確認更新後才會替換已入帳的分數。</p>':''}
       ${currentMatch.rows.some(row=>!row.hero)&&!preview?'<p class="subtle result-no-reversal">這局有未記錄的英雄，可在「更正戰績」補填。</p>':''}
       ${reversalNotice(round,reversal,results,currentMatch,preview)}
-      ${results.length ? `<div class="score-result">${results.map(row=>`<div class="result-row"><span class="rank">${row.rank}</span><span class="result-player"><span class="score-label">${esc(row.name)}</span><span class="played-hero">${esc(playersById.get(row.id)?.hero||'未記錄英雄')}</span></span><span class="detail">${displayCardMetric(row)}</span><span class="points">${displayReversal&&row.base!==row.final?`<span class="detail"><del>${fmt(row.base)}</del></span>`:''}${fmt(displayReversal?row.final:row.base)} 分</span></div>`).join('')}</div>`:'<p class="notice">原本抽中的卡需要完整數字，請先更正戰績。</p>'}
+      ${results.length ? `<div class="score-result">${results.map(row=>`<div class="result-row"><span class="rank">${row.rank}</span><span class="result-player"><span class="score-label">${esc(row.name)}</span><span class="played-hero">${renderPlayerNote(row)}</span></span><span class="detail">${displayCardMetric(row)}</span><span class="points">${displayReversal&&row.base!==row.final?`<span class="detail"><del>${fmt(row.base)}</del></span>`:''}${fmt(displayReversal?row.final:row.base)} 分</span></div>`).join('')}</div>`:'<p class="notice">原本抽中的卡需要完整數字，請先更正戰績。</p>'}
       ${actions}
     </section>`;
 }
@@ -488,7 +504,7 @@ function deck() {
   const descriptions = {
     skill:'直接比單項表現，像是輸出、承傷或助攻。',
     fun:'把幾項戰績放進公式，算出這場誰最符合卡名。',
-    chaos:'看一個戰績數字，比一個好笑的條件。像是誰的經濟末兩碼最接近 88。',
+    chaos:'比一個好笑的條件，像是誰的經濟末兩碼最接近 88，或誰的戰績最像同一個弟弟代打。',
     reversal:'計分後生效，可能改變這局的分數，或調整當日總榜積分。'
   };
   const which=cards.filter(item=>deckFilter==='all'||deckFilter===item.category);

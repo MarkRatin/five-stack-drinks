@@ -187,7 +187,19 @@ progress::-moz-progress-bar{background:var(--wine)}
 @media(max-width:390px){.wrap{width:calc(100% - 22px)}.top-inner{gap:7px}.top nav{gap:10px}.hero h1{font-size:2.26rem}.drop-pict{display:none}.pad{padding:13px}.slot{padding-inline:5px;gap:4px}.slot .icon{width:15px;height:15px}.result-row{gap:4px}.result-row .detail{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;transition-duration:.001s!important}}
 
-/* Tarot illustrations use twelve independently positioned emblems per sheet. */
+/* Keep the paper correction inside the illustration, away from the colored frame. */
+.art-filters{position:absolute;pointer-events:none}
+.tarot-art:not(.atlas-1,.atlas-2,.atlas-3,.atlas-5,.atlas-budget-clinic){position:relative}
+.tarot-art:not(.atlas-1,.atlas-2,.atlas-3,.atlas-5,.atlas-budget-clinic)::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  background:inherit;
+  filter:url("#tarot-parchment");
+}
+
+/* Tarot illustrations can use individual files or positioned emblems on a sheet. */
 .tarot-art{display:block;width:100%;aspect-ratio:1;background-color:#f4e7cd;background-repeat:no-repeat;background-size:300% 400%;background-position:var(--art-x) var(--art-y)}
 .atlas-1{background-image:url("art/tarot-1.jpg?v=engraving")}
 .atlas-2{background-image:url("art/tarot-2.jpg?v=engraving")}
@@ -214,6 +226,7 @@ progress::-moz-progress-bar{background:var(--wine)}
 .atlas-rewind-ledger{background-image:url("art/rewind-ledger.jpg?v=chaos-art-3")}
 .atlas-decimal-revolt{background-image:url("art/decimal-revolt.jpg?v=chaos-art-2")}
 .atlas-unlucky-draw{background-image:url("art/unlucky-draw.jpg")}
+.atlas-brother-stand-in{background-image:url("art/brother-stand-in.jpg")}
 .atlas-reverse{background-image:url("art/reverse.jpg?v=reverse-ship");background-size:100% 100%;background-position:center}
 .atlas-mirror-coronation{background-image:url("art/mirror-coronation.jpg");background-size:100% 100%;background-position:center}
 .atlas-first-loser{background-image:url("art/first-loser.jpg?v=reversal-art-2");background-size:100% 100%;background-position:center}

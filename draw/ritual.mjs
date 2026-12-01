@@ -1,5 +1,5 @@
-import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=five-chaos-cards';
-import {tarotArt} from '../tarot.mjs?v=five-chaos-cards';
+import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=brother-stand-in';
+import {tarotArt} from '../tarot.mjs?v=brother-stand-in';
 import {renderAstrolabe, paintAstrolabe, spinAstrolabe} from './astrolabe.mjs';
 import {shuffleMoves, shuffleDeck, dealCard, dealDuration} from './dealer.mjs';
 

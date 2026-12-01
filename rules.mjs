@@ -68,6 +68,17 @@ function repeatedKda({kills,deaths,assists}) {
   if (kills===deaths && deaths===assists) return 3;
   return kills===deaths || kills===assists || deaths===assists ? 2 : 1;
 }
+function brotherStandInDistance(player, _rows, match) {
+  const participants = scoringRows(match);
+  const lowestRating = Math.min(...participants.map(row => row.rating));
+  if (player.rating === lowestRating) return -1; // 排在差距為 0 的其他成員之後。
+  const lowestRated = participants.filter(row => row.rating === lowestRating);
+  return Math.min(...lowestRated.map(row =>
+    Math.abs(player.kills - row.kills) +
+    Math.abs(player.deaths - row.deaths) +
+    Math.abs(player.assists - row.assists)
+  ));
+}
 export const unluckyRule = field => unluckyFields.includes(field) ? `本局比${fields[field]}最少` : '';
 
 export const cards = [
@@ -128,6 +139,7 @@ export const cards = [
     p=>firstDecimalDigit(p.rating),1,'評分前面那幾個字太大了，本局只看小字。'),
   card(unluckyCardId,'chaos','抽到算你倒楣','揭曉時從擊殺、助攻、對塔傷害等機率抽出一欄。抽中項目數字越小越前。',unluckyFields.join(' '),'',
     (p,rows,match,start,field)=>p[field],-1,'你最好祈禱，等等抽的不是你最擅長的那欄。'),
+  card('brother-stand-in','chaos','剛剛是我弟在玩','遊戲評分最低者墊底。其餘人比較與墊底者的擊殺、死亡、助攻，三項差距相加。若多人墊底，比最接近的那份戰績。差距越大，名次越前。','rating kills deaths assists','',brotherStandInDistance,1,'你說剛剛是你弟在玩。那他怎麼連隔壁那台也有打？'),
   card('perfect-ten','chaos','十全十美','結算評分最接近 10.0 的人優先。','rating',' 分差距',p=>Math.abs(p.rating-10),-1,'評分太高也會考過頭。'),
   card('full-kda','fun','三元及第','取擊殺、死亡、助攻的最小值，這個值越高越前。','kills deaths assists','',p=>Math.min(p.kills,p.deaths,p.assists),1,'三科都得交卷，連陣亡那科都不能空白。'),
   card('overtime','fun','無薪加班','每一萬經濟換到的擊殺加助攻越多越前。','gold kills assists',' 次／萬經濟',p=>p.gold ? 10000*(p.kills+p.assists)/p.gold : 0,1,'薪水還沒發，團戰已經打完了。'),
