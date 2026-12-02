@@ -1,5 +1,6 @@
 export const eventChance = 0.2;
 export const limitUpEventId = 'event-limit-up';
+export const waterGhostEventId = 'event-water-ghost';
 export const limitUpTurns = 3;
 export const limitUpMultiplier = 1.5;
 
@@ -34,12 +35,20 @@ export const boardEvents = [
     description: '鎖定當日總榜最後一名。接下來三筆有他參與的新計分，當局分數各加 50%。',
     punch: '今天跌到谷底，接下來三筆直接鎖漲停。',
     pointsNote: '同場加算與加賽各算一筆，可跨日使用。並列墊底隨機選一人。再抽中同一人就多三筆，每筆加成仍為 50%。'
+  },
+  {
+    id: waterGhostEventId,
+    name: '水鬼卡',
+    description: '本筆計分入帳後，將當日總榜最後一名和倒數第二名的累積分數對調。',
+    punch: '我都沉底了，上面那位下來陪我。',
+    pointsNote: '四人局、五人局都看完整當日總榜。以榜上最下面兩列為準，兩人同分時分數照舊。'
   }
 ];
 
 export function drawEvent(pool, random = Math.random) {
   if (!pool.length || random() >= eventChance) return null;
-  return {id:pool[Math.floor(random()*pool.length)].id, status:'sealed'};
+  const {id,effectVersion} = pool[Math.floor(random()*pool.length)];
+  return {id,status:'sealed',...(effectVersion ? {effectVersion} : {})};
 }
 
 export const pendingWorkflow = round => round?.workflows?.find(item=>item.status==='pending')

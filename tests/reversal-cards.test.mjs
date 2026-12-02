@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawEvent} from '../events.mjs';
-import {sample, settle, settleDay, reversals, reversalDetails, drawReversal, eligibleReversals, eligibleEvents, players} from '../rules.mjs';
+import {sample, settle, settleDay, reversals, reversalDetails, drawReversal, eligibleReversals, eligibleEvents, eventCards, players} from '../rules.mjs';
 
 const ids = players.map(player=>player.id);
 const date = '2026-11-25';
@@ -110,9 +110,9 @@ test('指定隊友反轉：只給固定對象當日總分加 3，當局原分與
   }
 });
 
-test('指定隊友反轉：四人局檢查缺席者是否先前已入同一個當日榜',()=>{
+test('指定隊友事件：四人局檢查缺席者是否先前已入同一個當日榜',()=>{
   const game = {...match({count:4}),date};
-  const granny = reversal('player-bonus-granny');
+  const granny = eventCards.find(card=>card.id==='player-bonus-granny');
   const prior = savedRound('prior',[5,4,3,2,1]);
   assert.equal(eligibleEvents(game).includes(granny),false);
   assert.equal(eligibleEvents(game,[{...prior,saved:false}]).includes(granny),false);
@@ -123,11 +123,12 @@ test('指定隊友反轉：四人局檢查缺席者是否先前已入同一個�
   const pool = eligibleEvents(game,[prior]);
   const drawRoll = (pool.indexOf(granny)+0.5)/pool.length;
   let rolls = [0.19,drawRoll];
-  assert.equal(drawEvent(pool,()=>rolls.shift()).id,granny.id);
+  const event = drawEvent(pool,()=>rolls.shift());
+  assert.equal(event.id,granny.id);
   assert.equal(drawEvent(pool,()=>0.20),null);
 
-  const current = {...savedRound('current',[4,3,2,1]),event:{id:granny.id,status:'done'}};
-  assert.equal(totals(settleDay([prior,current],date)).granny,4);
+  const current = {...savedRound('current',[4,3,2,1]),event:{...event,status:'done'}};
+  assert.equal(totals(settleDay([prior,current],date)).granny,1.2);
   assert.equal(totals(settleDay([current],date)).granny,undefined);
   assert.equal(totals(settleDay([prior,{...current,event:{...current.event,status:'sealed'}}],date)).granny,1);
 });

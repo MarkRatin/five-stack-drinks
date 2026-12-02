@@ -1,4 +1,4 @@
-import {isVoidedScore, boardEvents, workflowReversals, limitUpEventId, limitUpTurns, limitUpMultiplier} from './events.mjs?v=card-scopes';
+import {isVoidedScore, boardEvents, workflowReversals, limitUpEventId, limitUpTurns, limitUpMultiplier, waterGhostEventId} from './events.mjs?v=event-powers';
 
 export const players = [
   { id: 'duck', name: '南山鴨霸天王', color: 'brick' },
@@ -288,9 +288,45 @@ const originalReversals = [
 
 export const isDailyReversal = reversal => Boolean(reversal?.dailyBonuses || reversal?.dailyEffect);
 
+const multiplierPunches = {
+  trade:'台北團隊核准，今天的業績乘以 1.2。',
+  granny:'瞄準了，掐住了，今天的總分放大了。',
+  duck:'名字可以換，今天的總分給我放大。',
+  protein:'頭盔戴好，龍幫你把今天的分數放大。',
+  bun:'這封信只有一個收件人，裡面裝了今天總分的加成。'
+};
+
+function currentDailyCard(card) {
+  if (card.id==='big-comeback') {
+    return {
+      ...card,
+      effectVersion:2,
+      dailyBonuses:[0,0,0,3,5],
+      description:'本筆積分入帳後，當日總榜最後一名加 5 分，倒數第二名加 3 分。'
+    };
+  }
+  if (card.dailyEffect?.type!=='player-bonus') return card;
+  const {playerId}=card.dailyEffect;
+  const player=players.find(item=>item.id===playerId);
+  return {
+    ...card,
+    effectVersion:2,
+    dailyEffect:{type:'player-multiplier',playerId,multiplier:1.2},
+    description:`本筆積分入帳後，${player.name}目前的當日總分乘以 1.2。`,
+    punch:multiplierPunches[playerId],
+    pointsNote:`${card.pointsNote} 乘算後保留小數。`
+  };
+}
+
 export const reversals = [...originalReversals.filter(card=>!isDailyReversal(card)), ...workflowReversals];
-export const eventCards = [...boardEvents, ...originalReversals.filter(isDailyReversal)];
+export const eventCards = [...boardEvents, ...originalReversals.filter(isDailyReversal).map(currentDailyCard)];
 export const reversalDetails = id => reversals.find(card=>card.id===id) ?? originalReversals.find(card=>card.id===id);
+export function eventDetails(event) {
+  const current=eventCards.find(card=>card.id===event?.id);
+  // Event records saved before a rule update have no effectVersion.
+  if (current?.effectVersion && !event.effectVersion) return reversalDetails(event.id);
+  return current;
+}
 
 export function eligibleReversals(hasRemainingCards) {
   return hasRemainingCards ? reversals : reversals.filter(card=>!workflowReversals.includes(card));
@@ -302,7 +338,7 @@ export function eligibleEvents(match, earlierRounds = []) {
     if (!round.saved || isVoidedScore(round) || round.match.date !== match.date || Boolean(round.match.example) !== Boolean(match.example)) continue;
     for (const result of recordedResults(round)) eligiblePlayers.add(result.id);
   }
-  return eventCards.filter(({dailyEffect})=>dailyEffect?.type !== 'player-bonus' || eligiblePlayers.has(dailyEffect.playerId));
+  return eventCards.filter(({dailyEffect})=>!dailyEffect?.playerId || eligiblePlayers.has(dailyEffect.playerId));
 }
 
 const hasCardData = (item,match,overviewOnly=false) => item.fields.every(field =>
@@ -394,8 +430,8 @@ function applyDailyReversal(round, reversal, totals) {
     return [{id,name,bonus:-excess}];
   }
 
-  const bonuses = reversal.id === 'big-comeback' && round.match.scoringIds
-    ? ranking.map((_, index) => index === ranking.length - 1 ? 3 : index === ranking.length - 2 ? 2 : 0)
+  const bonuses = reversal.id === 'big-comeback' && (reversal.effectVersion || round.match.scoringIds)
+    ? ranking.map((_, index) => reversal.dailyBonuses.at(index-ranking.length) ?? 0)
     : reversal.dailyBonuses;
   const awards = [];
   let start = 0;
@@ -461,14 +497,40 @@ export function settleDay(rounds, date) {
       bonusesByRound.set(round.id,applyDailyReversal(round,reversal,totals));
     }
     if (round.event?.status!=='done') continue;
-    const event = eventCards.find(card=>card.id===round.event.id);
-    if (isDailyReversal(event)) eventBonusesByRound.set(round.id,applyDailyReversal(round,event,totals));
+    const event = eventDetails(round.event);
+    if (event?.dailyEffect?.type==='player-multiplier') {
+      const {playerId,multiplier} = event.dailyEffect;
+      const player = totals[playerId];
+      const changes = [];
+      if (player) {
+        const before = rounded(player.total);
+        player.total = rounded(before*multiplier);
+        changes.push({id:player.id,name:player.name,before,after:player.total});
+      }
+      eventChangesByRound.set(round.id,changes);
+    } else if (isDailyReversal(event)) {
+      eventBonusesByRound.set(round.id,applyDailyReversal(round,event,totals));
+    }
     if (round.event.id==='event-half-totals') {
       const changes = Object.values(totals).map(player=>{
         const before = rounded(player.total);
         player.total = rounded(before/2);
         return {id:player.id,name:player.name,before,after:player.total};
       });
+      eventChangesByRound.set(round.id,changes);
+    }
+    if (round.event.id===waterGhostEventId) {
+      const [secondLast,last] = rankTotals(totals).slice(-2);
+      const changes = [];
+      if (last && last.total!==secondLast.total) {
+        const previousLastTotal = totals[last.id].total;
+        totals[last.id].total = totals[secondLast.id].total;
+        totals[secondLast.id].total = previousLastTotal;
+        changes.push(
+          {id:last.id,name:last.name,before:last.total,after:secondLast.total},
+          {id:secondLast.id,name:secondLast.name,before:secondLast.total,after:last.total}
+        );
+      }
       eventChangesByRound.set(round.id,changes);
     }
   }

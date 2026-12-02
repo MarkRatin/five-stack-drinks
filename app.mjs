@@ -1,9 +1,9 @@
-import {players, fields, groups, groupNames, categoryNames, cards, reversals, eventCards, reversalDetails, eligibleEvents, dateInTaipei, fmt, fmtTotal, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=card-scopes';
-import {workflowReversals, pendingWorkflow, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore, limitUpEventId, pickLimitUpPlayer} from './events.mjs?v=card-scopes';
+import {players, fields, groups, groupNames, categoryNames, cards, reversals, eventCards, eventDetails, reversalDetails, eligibleEvents, dateInTaipei, fmt, fmtTotal, eligibleCards,
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=event-powers';
+import {workflowReversals, pendingWorkflow, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore, limitUpEventId, pickLimitUpPlayer} from './events.mjs?v=event-powers';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
-import {tarotArt} from './tarot.mjs?v=limit-up';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=card-scopes';
+import {tarotArt} from './tarot.mjs?v=event-powers';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=event-powers';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -11,6 +11,8 @@ const icons = {
   check:'<path d="m5 12 4 4L19 6"/>',
   back:'<path d="M19 12H5m6-6-6 6 6 6"/>',
   cards:'<rect x="7" y="3" width="12" height="17" rx="2"/><path d="m16 20-9.3 1.3a2 2 0 0 1-2.3-1.7L2.8 8.4a2 2 0 0 1 1.6-2.3L7 5.7M13 7v8m-4-4h8"/>',
+  rankArrow:'<path d="M12 19V5m-5 5 5-5 5 5"/>',
+  rankNew:'<path d="M12 6v12M6 12h12"/>',
   flame:'<path d="M12 21.5a6.4 6.4 0 0 1-6.5-6.2c0-2 1-4 2.8-5.6-.1 1.6.5 2.9 1.3 3.4 1.6-2.2 2.4-5.3 1.7-8.7C15.1 6.5 18 10.5 18 14.9c0 3.7-2.5 6.6-6 6.6Z" fill="currentColor" stroke="none"/><path d="M12 19.8c-1.5 0-2.4-1-2.4-2.2 0-1.1.7-2.4 2-3.4.1 1 .6 1.6 1.1 1.9.4-.4.6-1.1.5-1.9 1.1.9 1.6 2 1.6 3.2 0 1.4-1.1 2.4-2.8 2.4Z" fill="#ffc277" stroke="none"/>',
   cup:'<path d="M5 8h15l-2 12H8L5 8Zm8 0 2-5h4M7 13h11"/>',
   book:'<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 1 1 0-4h12V6M5 18V6a2 2 0 0 1 2-2m2 4h6m-6 4h5"/>'
@@ -61,6 +63,8 @@ let sideOverride = null;
 let rosterReview = false;
 let uncertain = new Set();
 let freshEventId = null;
+let openingEventId = null;
+let pendingRankMotion;
 
 const activeRound = () => state.rounds.find(item => item.id === activeId);
 const unfinishedEvent = () => state.rounds.find(isUnfinishedEvent);
@@ -183,13 +187,13 @@ function scorePanel(date, example=Boolean(match?.example), {heading, allowTieBre
   const rows=ranking.length?ranking:(match?.date===date ? scoringRows(match) : players);
   return `<section class="panel" aria-labelledby="score-heading">
     <div class="score-head"><div class="panel-head"><div><h2 id="score-heading">${heading ?? (example?'範例排行榜':current?'今日排行榜':'當日排行榜')}</h2><p>已入帳 ${count}${example?' · 試玩範例':''}</p></div><span class="score-date">${esc(show(date))}</span></div></div>
-    <ol class="score-list">${rows.map((player,index)=>{
+    <ol class="score-list" data-score-board="${esc(scoreKey)}">${rows.map((player,index)=>{
       const rank=ranking.length ? 1+rows.filter(row=>row.total>player.total).length : String(index+1).padStart(2,'0');
       const image=playerAvatars[player.id];
       const avatar=image ? `<img class="initial-image" src="${image}" alt="" width="30" height="30">` : esc(player.name[0]);
       const remaining=limitUp.remaining.get(player.id);
       const status=remaining>0 ? `漲停加成，剩 ${remaining} 筆` : '';
-      return `<li><span class="rank">${rank}</span><span class="initial ${player.color}" aria-hidden="true">${avatar}${status?`<span class="limit-up-flame" title="${esc(status)}">${icon('flame')}</span>`:''}</span><span class="score-label">${esc(player.name)}${status?`<span class="sr-only">，${esc(status)}</span>`:''}</span><span class="points">${ranking.length?fmtTotal(player.total):'—'}</span></li>`;
+      return `<li${ranking.length?` data-score-player="${esc(player.id)}" data-score-rank="${rank}"`:''}><span class="rank">${rank}</span><span class="initial ${player.color}" aria-hidden="true">${avatar}${status?`<span class="limit-up-flame" title="${esc(status)}">${icon('flame')}</span>`:''}</span><span class="score-label">${esc(player.name)}${status?`<span class="sr-only">，${esc(status)}</span>`:''}</span><span class="points">${ranking.length?fmtTotal(player.total):'—'}</span></li>`;
     }).join('')}</ol>
     <div class="score-note">${icon('cup')}${esc(summary)}</div>
     ${activeBoosts.length?`<div class="score-note limit-up-progress">${icon('cards')}<div><strong>漲停加成</strong><br>${activeBoosts.map(({id,name})=>`${esc(name)} · 剩 ${limitUp.remaining.get(id)} 筆`).join('、')}</div></div>`:''}
@@ -268,7 +272,6 @@ function reversalText(reversal, currentMatch) {
     swap:'當局第 1 名與第 4 名交換分數，其餘照原分。',
     'team-double':'四人的當局基本分都乘以 2。',
     'small-comeback':'當局最後一名加 2 分，倒數第二名加 1 分。',
-    'big-comeback':'當日總榜最後一名加 3 分，倒數第二名加 2 分。',
     'empty-promise':'這次計分四人都得 0 分。'
   };
   return descriptions[reversal.id] ?? reversal.description;
@@ -302,19 +305,20 @@ function workflowDetail(round, workflow) {
 }
 function eventNotice(round) {
   if (!round.event || round.event.status==='sealed') return '';
-  const card=eventCards.find(item=>item.id===round.event.id) ?? workflowCard(round.event.id);
+  const card=eventDetails(round.event) ?? workflowCard(round.event.id);
   if (!card) return '';
-  const games=leagueRounds(Boolean(round.match.example));
+  const dayResult=settleDay(leagueRounds(Boolean(round.match.example)),round.match.date);
+  const changes=dayResult.eventChangesByRound.get(round.id);
   let detail = workflowDetail(round,round.event);
-  if (isDailyReversal(card)) {
-    const awards=settleDay(games,round.match.date).eventBonusesByRound.get(round.id) ?? [];
+  if (changes) {
+    detail=changes.length
+      ? `<p>${changes.map(({name,before,after})=>`${esc(name)} ${fmtTotal(before)} → ${fmtTotal(after)}`).join('、')}</p>`
+      : '<p>當日總分照舊。</p>';
+  } else if (isDailyReversal(card)) {
+    const awards=dayResult.eventBonusesByRound.get(round.id) ?? [];
     detail=awards.length
       ? `<p>${awards.map(({name,bonus})=>`${esc(name)} ${bonus>0?'+':''}${fmtTotal(bonus)} 分`).join('、')}</p>`
       : '<p>當日總分照舊。</p>';
-  }
-  if (card.id==='event-half-totals') {
-    const changes=settleDay(games,round.match.date).eventChangesByRound.get(round.id) ?? [];
-    detail=`<p>${changes.map(({name,before,after})=>`${esc(name)} ${fmtTotal(before)} → ${fmtTotal(after)}`).join('、')}</p>`;
   }
   if (card.id===limitUpEventId) {
     const target=players.find(player=>player.id===round.event.playerId);
@@ -432,7 +436,7 @@ function eventPlay(round) {
   const sealed=round.event?.status==='sealed';
   const event=sealed?round.event:pendingWorkflow(round);
   const purple=event!==round.event;
-  const card=eventCards.find(item=>item.id===event.id) ?? workflowCard(event.id);
+  const card=eventDetails(event) ?? workflowCard(event.id);
   const arriving=sealed&&freshEventId===round.id;
   if (arriving) freshEventId=null;
   const startLabel=event.id==='event-extra-score'?'開打加賽':'重新抽牌';
@@ -449,9 +453,19 @@ function eventPlay(round) {
   const panel=sealed
     ? `<section class="event-stage ${arriving?'event-arrival':''}" aria-labelledby="event-heading">
         <h2 id="event-heading">金色事件出現了</h2>
-        <button class="gold-sealed tarot-frame tarot-event" id="event-action" type="button" data-action="event-reveal">
-          <span class="gold-seal" aria-hidden="true">${icon('cards')}</span><span>翻開事件牌</span>
-        </button>
+        <div class="gold-entry">
+          <button class="gold-reveal-button" id="event-action" type="button" data-action="event-reveal"
+            aria-label="翻開事件牌"${openingEventId===round.id?' aria-disabled="true"':''}>
+            <span class="gold-flip" aria-hidden="true">
+              <span class="gold-sealed tarot-frame tarot-event">
+                <span class="gold-seal">${icon('cards')}</span><span>翻開事件牌</span>
+              </span>
+              <span class="gold-open-face tarot-frame tarot-event">
+                ${tarotArt(card.id)}<span class="gold-open-title">${esc(card.name)}</span>
+              </span>
+            </span>
+          </button>
+        </div>
       </section>`
     : `<section class="event-stage event-open${purple?' reversal-workflow':''}" aria-labelledby="event-heading">
         <div class="tarot-frame tarot-${purple?'reversal':'event'} event-face">${tarotArt(card.id)}</div>
@@ -465,7 +479,7 @@ function eventPlay(round) {
     : '';
   return `${back}${header('本局計分',sealed?'當局積分已入帳。':purple?'完成反轉後可登記下一局。':'完成事件後可登記下一局。')}
     <div class="grid"><div class="stack">${panel}${drawResult}</div>
-    <aside class="stack ${arriving?'event-board-glint':''}">${scorePanel(currentMatch.date,Boolean(currentMatch.example))}${matchStatsPanel(currentMatch)}</aside></div>`;
+    <aside class="stack">${scorePanel(currentMatch.date,Boolean(currentMatch.example))}${matchStatsPanel(currentMatch)}</aside></div>`;
 }
 function numberField(label,key,value,bad=false) {
   return `<label class="field">${esc(label)}<input data-field="${esc(key)}" type="number" min="0" step="${key.endsWith('rating')?'0.1':'1'}" inputmode="${key.endsWith('rating')?'decimal':'numeric'}" value="${esc(value??'')}" ${bad?'aria-invalid="true"':''}></label>`;
@@ -640,7 +654,64 @@ function deck() {
   ${events.map(item=>tarotEntry(item,'event')).join('')}
   </section>`;
 }
+function readScoreBoard() {
+  const list=root.querySelector('[data-score-board]');
+  if (!list) return null;
+  const top=list.getBoundingClientRect().top;
+  const rows=new Map([...list.querySelectorAll('[data-score-player]')].map((row,index)=>[
+    row.dataset.scorePlayer,{row,index,rank:Number(row.dataset.scoreRank),top:row.getBoundingClientRect().top-top}
+  ]));
+  return {key:list.dataset.scoreBoard,rows};
+}
+
+function animateRankChanges(before, after) {
+  if (!before || after?.key!==before.key) return false;
+  const changes=[];
+  for (const [id,current] of after.rows) {
+    const previous=before.rows.get(id);
+    if (previous?.rank===current.rank && previous.index===current.index) continue;
+    const direction=!previous?'new':current.rank<previous.rank?'up':current.rank>previous.rank?'down':'';
+    changes.push({current,previous,direction});
+  }
+  if (!changes.length) return false;
+
+  const show = () => {
+    pendingRankMotion?.observer.disconnect();
+    pendingRankMotion=undefined;
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const {current,previous,direction} of changes) {
+      const {row}=current;
+      if (direction) {
+        const label={up:'排名上升',down:'排名下降',new:'首次入榜'}[direction];
+        row.dataset.rankChange=direction;
+        row.querySelector('.rank').insertAdjacentHTML('beforeend',`<span class="rank-change-icon" title="${label}">${icon(direction==='new'?'rankNew':'rankArrow')}</span><span class="sr-only">，${label}</span>`);
+      }
+      const offset=previous ? previous.top-current.top : 8;
+      if (!reduced && offset && typeof row.animate==='function') {
+        row.animate([{transform:`translateY(${offset}px)`,opacity:previous?1:.68},{transform:'translateY(0)',opacity:1}],
+          {duration:510,easing:'cubic-bezier(.18,.75,.28,1)'});
+      }
+    }
+  };
+
+  if (!window.IntersectionObserver) {
+    show();
+    return true;
+  }
+  const visiblePortion=.35;
+  const observer = new IntersectionObserver(entries=>{
+    if (pendingRankMotion?.observer===observer && entries.some(entry=>entry.intersectionRatio>=visiblePortion)) show();
+  },{threshold:visiblePortion});
+  pendingRankMotion={observer,before};
+  for (const {current} of changes) observer.observe(current.row);
+  return true;
+}
+
 function render(focus) {
+  const before=readScoreBoard();
+  const waitingBefore=pendingRankMotion?.before;
+  pendingRankMotion?.observer.disconnect();
+  pendingRankMotion=undefined;
   const view=route();
   if(view==='history'){
     const date=historyQuery().get('date');
@@ -657,6 +728,8 @@ function render(focus) {
     : '';
   const content=showEvent?eventPlay(pending):({play,history,deck}[view]());
   root.innerHTML=(storageIssue?`<p class="notice" role="status">${esc(storageIssue)}</p>`:'')+reminder+content;
+  const after=readScoreBoard();
+  if (!animateRankChanges(before,after)) animateRankChanges(waitingBefore,after);
   if(focus) requestAnimationFrame(()=>document.querySelector(focus)?.focus());
 }
 function localId() { return typeof crypto.randomUUID==='function' ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint32Array(4))].map(i=>i.toString(16)).join('-'); }
@@ -981,13 +1054,21 @@ function eventResultView(round) {
   window.history.replaceState(null,'',historyHref(historyDate,round.id));
   return 'history';
 }
-function openEvent() {
+async function openEvent(trigger) {
   const round=unfinishedEvent();
-  if (round?.event?.status!=='sealed') return;
+  if (round?.event?.status!=='sealed' || openingEventId===round.id) return;
   const event=round.event;
   const example=Boolean(round.match.example);
-  const card=eventCards.find(item=>item.id===event.id) ?? workflowCard(event.id);
+  const card=eventDetails(event) ?? workflowCard(event.id);
   if (!card) return;
+  const origin=location.hash;
+  openingEventId=round.id;
+  trigger.setAttribute('aria-disabled','true');
+  trigger.classList.add('is-opening');
+  const animations=trigger.querySelector('.gold-flip')?.getAnimations?.() ?? [];
+  await Promise.allSettled(animations.map(animation=>animation.finished));
+  openingEventId=null;
+
   let outcome='';
   if (event.id===limitUpEventId) {
     const ranking=dailyTotals(leagueRounds(example),round.match.date);
@@ -1010,8 +1091,12 @@ function openEvent() {
   }
   delete state.tiebreak[boardKey(round.match.date,Boolean(round.match.example))];
   persist();
-  if (event.status==='done') eventResultView(round);
-  render(pendingWorkflow(round)?'#event-heading':'#result-h');
+  if (location.hash===origin) {
+    if (event.status==='done') eventResultView(round);
+    render(pendingWorkflow(round)?'#event-heading':'#result-h');
+  } else if (route()!=='deck') {
+    render();
+  }
   announce(outcome?`${card.name}。${outcome}` : card.name);
 }
 function drawEventScore() {
@@ -1099,7 +1184,7 @@ root.addEventListener('click',event=>{
     'cancel-reroll':()=>{clearReroll(activeRound());persist();render('#result-h');},
     reveal:()=>revealReversal(activeRound()),
     save,
-    'event-reveal':openEvent,
+    'event-reveal':()=>openEvent(target),
     'event-draw':drawEventScore,
     'event-reversal':()=>{
       const round=unfinishedEvent();

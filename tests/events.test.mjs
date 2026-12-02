@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawEvent,isUnfinishedEvent,isVoidedScore,pickLimitUpPlayer,limitUpEventId} from '../events.mjs';
+import {drawEvent,isUnfinishedEvent,isVoidedScore,pickLimitUpPlayer,limitUpEventId,waterGhostEventId} from '../events.mjs';
 import {fmtTotal,players,eventCards,settleDay,limitUpLedger} from '../rules.mjs';
 
 const date = '2026-12-01';
@@ -16,10 +16,12 @@ function totals(rounds) {
 }
 
 test('金色事件固定 20%，總榜牌與漲停均可抽中',()=>{
-  assert.equal(eventCards.length,11);
+  assert.equal(eventCards.length,12);
   assert.equal(drawEvent(eventCards,fixedRandom(0.20)),null);
   for (const [index,card] of eventCards.entries()) {
-    assert.deepEqual(drawEvent(eventCards,fixedRandom(0.1999,(index+0.5)/eventCards.length)),seal(card.id));
+    const expected=seal(card.id);
+    if (card.effectVersion) expected.effectVersion=card.effectVersion;
+    assert.deepEqual(drawEvent(eventCards,fixedRandom(0.1999,(index+0.5)/eventCards.length)),expected);
   }
   assert.deepEqual(drawEvent([eventCards[0]],fixedRandom(0.1999,0)),half('sealed'));
 });
@@ -48,6 +50,31 @@ test('總榜按順序處理多次折半與後續得分，重整重算不會重�
   assert.deepEqual(totals(rounds),expected);
 });
 
+test('水鬼卡翻開後交換本筆入帳後的榜尾兩人，包含本局缺席者',()=>{
+  const prior = record('prior',[8,6,4,1,-2]);
+  const round = record('four',[4,3,2,1],{event:seal(waterGhostEventId)});
+  assert.deepEqual(totals([prior,round]),{duck:12,trade:9,protein:6,bun:2,granny:-2});
+  round.event.status='done';
+  const settled = settleDay([prior,round],date);
+  assert.deepEqual(settled.eventChangesByRound.get('four'),[
+    {id:'granny',name:players[4].name,before:-2,after:2},
+    {id:'bun',name:players[3].name,before:2,after:-2}
+  ]);
+  assert.deepEqual(totals([prior,round]),{duck:12,trade:9,protein:6,granny:2,bun:-2});
+  const future = record('later',[1,1,1,1,1]);
+  const reloaded = JSON.parse(JSON.stringify([prior,round,future]));
+  assert.deepEqual(totals(reloaded),{duck:13,trade:10,protein:7,granny:3,bun:-1});
+});
+
+test('水鬼卡在五人同分時保留總分，倒數第二分並列時以榜上排列為準',()=>{
+  const event = seal(waterGhostEventId,'done');
+  const tiedLast = record('tied-last',[5,4,3,2,2],{event});
+  assert.deepEqual(totals([tiedLast]),{duck:5,trade:4,protein:3,bun:2,granny:2});
+  assert.deepEqual(settleDay([tiedLast],date).eventChangesByRound.get('tied-last'),[]);
+  const tiedSecondLast = record('tied-second-last',[5,4,2.5,2.5,1],{event});
+  assert.deepEqual(totals([tiedSecondLast]),{duck:5,trade:4,protein:2.5,granny:2.5,bun:1});
+});
+
 test('金色33來遲在翻牌後按四、五人總榜加 2 分，並列占到第 3 名則平分',()=>{
   const four = record('four',[4,3,2,1],{event:seal('late-third')});
   assert.equal(totals([four]).protein,2);
@@ -57,6 +84,43 @@ test('金色33來遲在翻牌後按四、五人總榜加 2 分，並列占到第
   const {eventBonusesByRound}=settleDay([five],date);
   assert.deepEqual(eventBonusesByRound.get('five').map(({id,bonus})=>[id,bonus]),[['trade',1],['protein',1]]);
   assert.deepEqual(totals([five]),{duck:5,trade:4.5,protein:4.5,bun:2,granny:1});
+});
+
+test('新版大翻盤按當日榜尾加 5、3 分，四人、五人與並列都適用',()=>{
+  const card=eventCards.find(card=>card.id==='big-comeback');
+  const event=drawEvent([card],fixedRandom(0,0));
+  const four=record('four',[10,8,6,4],{event});
+  assert.deepEqual(totals([four]),{duck:10,trade:8,protein:6,bun:4});
+  event.status='done';
+  assert.deepEqual(totals([four]),{duck:10,trade:8,protein:9,bun:9});
+  const five=record('five',[12,10,8,6,4],{event});
+  assert.deepEqual(settleDay([five],date).eventBonusesByRound.get('five').map(({id,bonus})=>[id,bonus]),
+    [['bun',3],['granny',5]]);
+  const tie=record('tie',[12,10,8,4,4],{event});
+  assert.deepEqual(settleDay([tie],date).eventBonusesByRound.get('tie').map(({id,bonus})=>[id,bonus]),
+    [['bun',4],['granny',4]]);
+  const legacy=record('legacy',[12,10,8,6,4],{event:seal(card.id,'done')});
+  assert.deepEqual(totals([legacy]),{duck:12,trade:10,protein:8,bun:8,granny:7});
+});
+
+test('新版指定隊友牌只將目標入帳後的總分乘 1.2，保留小數與歷史版本',()=>{
+  for (const {id,name} of players) {
+    const card=eventCards.find(card=>card.id===`player-bonus-${id}`);
+    const event=drawEvent([card],fixedRandom(0,0));
+    const prior=record('prior',[3,3,3,3,3]);
+    const current=record('current',[3,3,3,3,3],{event});
+    assert.equal(totals([prior,current])[id],6);
+    event.status='done';
+    const reloaded=JSON.parse(JSON.stringify([prior,current]));
+    assert.deepEqual(settleDay(reloaded,date).eventChangesByRound.get('current'),[{id,name,before:6,after:7.2}]);
+    assert.deepEqual(totals(reloaded),Object.fromEntries(ids.map(player=>[player,player===id?7.2:6])));
+    current.event=seal(card.id,'done');
+    assert.equal(totals([prior,current])[id],9);
+  }
+  const card=eventCards.find(card=>card.id==='player-bonus-duck');
+  const event={...drawEvent([card],fixedRandom(0,0)),status:'done'};
+  assert.equal(totals([record('negative',[-2.5,3,2,1,0],{event})]).duck,-3);
+  assert.equal(totals([record('zero',[0,3,2,1,0],{event})]).duck,0);
 });
 
 test('作廢暫時排除原筆與反轉，補回後只納入替換後的分數',()=>{
