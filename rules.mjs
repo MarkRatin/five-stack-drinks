@@ -140,7 +140,7 @@ export const cards = [
       const seats=scoringRows(match);
       return (seats.indexOf(p)-start%seats.length+seats.length)%seats.length+1;
     },-1,'老師只看座位表。剛剛那波五殺，下課再講。'),
-  card('imperial-nine-five','chaos','雙龍拱日','數對英雄傷害與承受英雄傷害原始整數中出現的 9 和 5。每個算 1，合計越高越前。','damage taken',' 個',
+  card('imperial-nine-five','chaos','95至尊','數對英雄傷害與承受英雄傷害原始整數中出現的 9 和 5。每個算 1，合計越高越前。','damage taken',' 個',
     p=>(wholeDigits(p.damage)+wholeDigits(p.taken)).match(/[95]/g)?.length ?? 0,1,'戰績上這麼多九跟五，叫我一聲陛下不過分吧？'),
   card('copy-paste','chaos','複製貼上','三欄擊殺、死亡、助攻相同得 3，兩欄相同得 2，三欄各異得 1。數字越高越前。','kills deaths assists',' 欄',
     repeatedKda,1,'這三欄是你填的，還是你複製貼上的？'),
