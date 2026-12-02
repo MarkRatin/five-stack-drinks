@@ -21,6 +21,7 @@ const playerAvatars = {
   duck:'art/avatar-duck.jpg',
   trade:'art/avatar-trade.jpg?v=gray',
   protein:'art/avatar-protein.jpg?v=crayon',
+  bun:'art/avatar-bun.jpg',
   granny:'art/avatar-granny.jpg'
 };
 const root = document.querySelector('#view');
