@@ -1,0 +1,241 @@
+.deck-grid .deck-front {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  container-type: inline-size;
+}
+.deck-grid .deck-front::after { content: none; }
+.carved-face {
+  position: relative;
+  aspect-ratio: 5 / 8;
+  width: 100%;
+  isolation: isolate;
+  --crest-stop: .145;
+  --window-break: var(--window-stop, .51);
+  --plaque-break: var(--plaque-stop, .627);
+  --source-window-height: calc(var(--window-break) - var(--crest-stop));
+  --source-plaque-height: calc(var(--plaque-break) - var(--window-break));
+  filter: drop-shadow(0 4px 5px #24140755);
+}
+/* Rescale the illustration band separately from the crest, title plaque and base. */
+.carved-frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 14.5% 45.5% 11% 29%;
+}
+.carved-frame > span {
+  background-image: var(--card-frame);
+  background-repeat: no-repeat;
+}
+.carved-crest {
+  background-size: 100% calc(100% / var(--crest-stop));
+  background-position: center top;
+}
+.carved-window {
+  background-size: 100% calc(100% / var(--source-window-height));
+  background-position: center calc(100% * var(--crest-stop) / (1 - var(--source-window-height)));
+}
+.carved-plaque {
+  background-size: 100% calc(100% / var(--source-plaque-height));
+  background-position: center calc(100% * var(--window-break) / (1 - var(--source-plaque-height)));
+}
+.carved-base {
+  background-size: 100% calc(100% / (1 - var(--plaque-break)));
+  background-position: center bottom;
+}
+.carved-illustration {
+  position: absolute;
+  inset: var(--picture, 16.5% 15.5% 40%);
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  isolation: isolate;
+}
+.carved-illustration .tarot-art {
+  width: min(100%, 64cqi);
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  mix-blend-mode: multiply;
+  mask-image: radial-gradient(ellipse 71% 69%, #000 57%, transparent 99%);
+}
+.carved-face .tarot-caption {
+  position: absolute;
+  inset: var(--name-inset, 60.8% 12% 30.3%);
+  min-height: 0;
+  padding: 0 2%;
+  color: #fff3d5;
+  text-shadow: 0 1px 2px #25131c;
+}
+.carved-face .tarot-caption h2 {
+  font-size: clamp(14px, 9.8cqi, 25px);
+  line-height: 1.02;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.deck-front[data-long-name] .carved-face .tarot-caption h2 {
+  font-size: clamp(11px, 6.8cqi, 18px);
+  line-height: 1;
+}
+.carved-copy,
+.deck-grid .deck-back-punch {
+  font-family: var(--serif);
+  font-weight: 580;
+}
+.carved-copy {
+  position: absolute;
+  inset: var(--copy-inset, 74% 16% 9.5%);
+  display: grid;
+  align-content: center;
+  font-size: clamp(11px, 6.5cqi, 16px);
+  line-height: 1.29;
+  text-align: center;
+  text-wrap: pretty;
+  color: #352219;
+}
+
+.deck-grid .deck-back {
+  container-type: inline-size;
+  background: var(--back);
+  color: #fff5e3;
+  --back-label: var(--back-trim);
+  --ornament: var(--back-trim);
+  border-color: var(--back-trim);
+  padding: clamp(12px, 7%, 20px);
+  gap: 7px;
+}
+.deck-grid .deck-back::after {
+  inset: 5px;
+  border-color: var(--back-trim);
+  opacity: .48;
+}
+.deck-grid .deck-back-title { font-size: clamp(16px, 9.6cqi, 25px); }
+.deck-grid .deck-back-rule,
+.deck-grid .deck-back-punch { font-size: clamp(12px, 5.7cqi, 15px); }
+
+.deck-grid .tarot-skill {
+  --card-frame: url('art/card-frames/skill.png');
+  --back: #51282a;
+  --back-trim: #f1b08e;
+}
+.deck-grid .tarot-fun {
+  --card-frame: url('art/card-frames/fun.png');
+  --window-stop: .523;
+  --plaque-stop: .635;
+  --picture: 15.5% 17% 40%;
+  --name-inset: 60.8% 14% 30%;
+  --copy-inset: 74% 17% 10.9%;
+  --back: #173c57;
+  --back-trim: #b3d9e9;
+}
+.deck-grid .tarot-chaos {
+  --card-frame: url('art/card-frames/chaos.png');
+  --window-stop: .505;
+  --plaque-stop: .628;
+  --back: #2e292e;
+  --back-trim: #dccece;
+}
+.deck-grid .tarot-reversal {
+  --card-frame: url('art/card-frames/reversal.png');
+  --window-stop: .518;
+  --plaque-stop: .64;
+  --name-inset: 60.8% 13% 30%;
+  --back: #483251;
+  --back-trim: #eac5ed;
+}
+.deck-grid .tarot-event {
+  --card-frame: url('art/card-frames/event.png');
+  --window-stop: .514;
+  --plaque-stop: .64;
+  --picture: 17.5% 15.5% 40%;
+  --copy-inset: 74% 15% 9.5%;
+  --name-inset: 60.6% 10.5% 30.4%;
+  --back: #51391d;
+  --back-trim: #ffe1a4;
+}
+
+@media (max-width: 359px) {
+  .deck-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Event gold catches the light around the frame and away from the text. */
+.deck-front.tarot-event .carved-frame {
+  filter: saturate(1.2) contrast(1.045) drop-shadow(0 0 5px #dba44865);
+}
+.deck-front.tarot-event .carved-frame::after,
+.deck-grid .deck-back.tarot-event::before {
+  content: "";
+  position: absolute;
+  inset: 1.3% 2%;
+  padding: 10% 6%;
+  border-radius: 9px;
+  pointer-events: none;
+  background: linear-gradient(116deg, transparent 37%, #ffcf736b 45%, #fff0beee 49%, #ffd77091 52%, transparent 62%);
+  background-size: 280% 100%;
+  background-position: 105% 0;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.deck-front.tarot-event .carved-frame::after {
+  mix-blend-mode: screen;
+}
+.deck-front.tarot-event .carved-face::before,
+.deck-front.tarot-event .carved-face::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: radial-gradient(#fffbe9 0 14%, #ffe4a2 37%, #d29537 78%);
+  clip-path: polygon(50% 0, 59% 40%, 100% 50%, 59% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+.deck-front.tarot-event .carved-face::before {
+  top: 4%;
+  right: 11%;
+  width: 8%;
+  opacity: .92;
+}
+.deck-front.tarot-event .carved-face::after {
+  bottom: 6%;
+  left: 8%;
+  width: 5.5%;
+  opacity: .72;
+}
+.deck-front.tarot-event .tarot-caption h2 {
+  color: #fff2c5;
+  text-shadow: 0 1px 1px #2b160c, 0 0 9px #f0b44b70;
+}
+.deck-grid .deck-back.tarot-event {
+  background: radial-gradient(ellipse at 45% 0, #77501e 0%, transparent 60%),
+    linear-gradient(147deg, #3f2710, #664417 48%, #33200f);
+  border-color: #f6d280;
+  box-shadow: inset 0 0 15px #c48a393f;
+}
+.deck-grid .deck-back.tarot-event::after {
+  border-color: #f6d49a;
+  opacity: .68;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck-grid[data-deck-category="event"] .tarot-entry:nth-child(-n+4) .carved-frame::after {
+    animation: event-foil-pass 1.45s .24s;
+  }
+  .deck-grid .deck-front.tarot-event .carved-frame::after {
+    transition: background-position .85s ease-out;
+  }
+  .deck-grid .deck-flipper:is(:hover, :focus-within) .deck-front.tarot-event .carved-frame::after {
+    background-position: -5% 0;
+  }
+  .deck-grid .is-flipped .deck-back.tarot-event::before {
+    animation: event-foil-pass 1.25s .12s both;
+  }
+  @keyframes event-foil-pass {
+    from { background-position: 105% 0; }
+    to { background-position: -5% 0; }
+  }
+}

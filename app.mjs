@@ -612,9 +612,18 @@ function tarotEntry(item, category) {
   return `<article class="tarot-entry" aria-label="${esc(type)}">
     <div class="deck-flipper">
       <div class="deck-faces">
-        <div class="tarot-frame tarot-${esc(category)} deck-front" data-card-id="${esc(item.id)}">
-          ${tarotArt(item.id)}
-          <div class="tarot-caption"><h2>${name}</h2></div>
+        <div class="tarot-frame tarot-${esc(category)} deck-front" aria-hidden="false" data-card-id="${esc(item.id)}"${[...item.name].length>7?' data-long-name':''}>
+          <div class="carved-face">
+            <div class="carved-frame" aria-hidden="true">
+              <span class="carved-crest"></span>
+              <span class="carved-window"></span>
+              <span class="carved-plaque"></span>
+              <span class="carved-base"></span>
+            </div>
+            <div class="carved-illustration" aria-hidden="true">${tarotArt(item.id)}</div>
+            <div class="tarot-caption"><h2>${name}</h2></div>
+            <p class="carved-copy">${esc(item.punch)}</p>
+          </div>
         </div>
         <div class="tarot-frame deck-back tarot-${esc(category)}" id="${backId}" aria-hidden="true">
           <strong class="deck-back-title">${name}</strong>
@@ -652,7 +661,7 @@ function deck() {
   const subtitle=descriptions[deckFilter] ?? `${cards.length} 張計分卡、${reversals.length} 張反轉卡和 ${eventCards.length} 張事件卡。點牌查看規則。`;
   return `${header('牌庫',subtitle)}
   <div class="filter" aria-label="牌庫分類">${Object.entries(options).map(([id,label])=>button(label,'filter',deckFilter===id?'secondary selected':'secondary',`data-filter="${id}" aria-pressed="${deckFilter===id}"`)).join('')}</div>
-  <section class="deck-grid" aria-label="卡片規則">
+  <section class="deck-grid" data-deck-category="${deckFilter}" aria-label="卡片規則">
   ${which.map(item=>tarotEntry(item,item.category)).join('')}
   ${possible.map(item=>tarotEntry(item,'reversal')).join('')}
   ${events.map(item=>tarotEntry(item,'event')).join('')}
