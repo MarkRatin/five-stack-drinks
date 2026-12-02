@@ -1,4 +1,4 @@
-import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=imperial-95';
+import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=card-scopes';
 import {tarotArt} from '../tarot.mjs?v=limit-up';
 import {renderAstrolabe, paintAstrolabe, spinAstrolabe} from './astrolabe.mjs';
 import {shuffleMoves, shuffleDeck, dealCard, dealDuration} from './dealer.mjs';

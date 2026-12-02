@@ -3,7 +3,7 @@ export const limitUpEventId = 'event-limit-up';
 export const limitUpTurns = 3;
 export const limitUpMultiplier = 1.5;
 
-export const eventCards = [
+export const workflowReversals = [
   {
     id: 'event-extra-score',
     name: '加賽券',
@@ -14,10 +14,13 @@ export const eventCards = [
   {
     id: 'event-void-score',
     name: '這局不算！',
-    description: '撤回剛入帳的那一筆與它的反轉效果。用同一場戰績重抽計分卡及反轉，再補回原筆。',
+    description: '作廢這筆計分卡。用同一場戰績重抽計分卡和反轉，再補回原本這一筆。',
     punch: '剛剛那張作廢。換一張，重來！',
-    pointsNote: '作廢的牌在本場仍算抽過。補回原筆時沿用這次的事件判定。'
-  },
+    pointsNote: '四人局、五人局皆適用。作廢的牌在本場仍算抽過，補回原筆後才完成這次計分。'
+  }
+];
+
+export const boardEvents = [
   {
     id: 'event-half-totals',
     name: '校正回歸',
@@ -34,14 +37,15 @@ export const eventCards = [
   }
 ];
 
-export function drawEvent(hasRemainingCards, random = Math.random) {
-  if (random() >= eventChance) return null;
-  const pool = hasRemainingCards ? eventCards : eventCards.filter(card=>card.id==='event-half-totals'||card.id===limitUpEventId);
+export function drawEvent(pool, random = Math.random) {
+  if (!pool.length || random() >= eventChance) return null;
   return {id:pool[Math.floor(random()*pool.length)].id, status:'sealed'};
 }
 
-export const isVoidedScore = round => round.event?.id==='event-void-score' && round.event.status==='pending';
-export const isUnfinishedEvent = round => round.saved && ['sealed','pending'].includes(round.event?.status);
+export const pendingWorkflow = round => round?.workflows?.find(item=>item.status==='pending')
+  ?? (round?.event?.status==='pending' ? round.event : null);
+export const isVoidedScore = round => pendingWorkflow(round)?.id==='event-void-score';
+export const isUnfinishedEvent = round => round.saved && (round.event?.status==='sealed' || Boolean(pendingWorkflow(round)));
 
 export function pickLimitUpPlayer(ranking, random = Math.random) {
   const last = ranking.at(-1);

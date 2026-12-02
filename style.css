@@ -283,6 +283,8 @@ progress::-moz-progress-bar{background:var(--wine)}
 .event-stage p{margin:8px 0;color:#f5dfba}
 .event-punch{font-weight:750}
 .event-open{grid-template-columns:clamp(85px,19vw,144px) minmax(0,1fr);justify-items:stretch;align-items:center}
+.reversal-workflow{background:radial-gradient(ellipse at 52% 70%,#56395d,#34253d 70%);border-color:#9875a4}
+.reversal-workflow p{color:#f3dcf5}
 .event-open .btn{margin-top:8px}
 .event-face{width:100%;animation:reveal .33s ease-out both}
 .gold-sealed{

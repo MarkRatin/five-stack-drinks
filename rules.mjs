@@ -1,4 +1,4 @@
-import {isVoidedScore, limitUpEventId, limitUpTurns, limitUpMultiplier} from './events.mjs?v=limit-up';
+import {isVoidedScore, boardEvents, workflowReversals, limitUpEventId, limitUpTurns, limitUpMultiplier} from './events.mjs?v=card-scopes';
 
 export const players = [
   { id: 'duck', name: '南山鴨霸天王', color: 'brick' },
@@ -224,7 +224,7 @@ function playerBonusCard(playerId, name, punch) {
   };
 }
 
-export const reversals = [
+const originalReversals = [
   {id:'chosen',name:'天選之人',points:[2,4,5,3,1], description:'當局原始第 3 名拿下當局最高分。', punch:'前兩名還在比誰強，第三名已經被叫去領獎。'},
   {id:'reverse',name:'命運逆轉',points:[1,2,3,4,5], description:'當局的積分順序整張翻過來。', punch:'排行榜倒著念，原本墊底的人突然站上第一。'},
   {id:'swap',name:'首尾互換',points:[1,4,3,2,5], description:'當局第 1 名和最後一名交換分數，其他名次照原分。', punch:'第一名跟最後一名換座位，中間的人請坐好。'},
@@ -288,13 +288,21 @@ export const reversals = [
 
 export const isDailyReversal = reversal => Boolean(reversal?.dailyBonuses || reversal?.dailyEffect);
 
-export function eligibleReversals(match, earlierRounds = []) {
+export const reversals = [...originalReversals.filter(card=>!isDailyReversal(card)), ...workflowReversals];
+export const eventCards = [...boardEvents, ...originalReversals.filter(isDailyReversal)];
+export const reversalDetails = id => reversals.find(card=>card.id===id) ?? originalReversals.find(card=>card.id===id);
+
+export function eligibleReversals(hasRemainingCards) {
+  return hasRemainingCards ? reversals : reversals.filter(card=>!workflowReversals.includes(card));
+}
+
+export function eligibleEvents(match, earlierRounds = []) {
   const eligiblePlayers = new Set(scoringRows(match).map(row=>row.id));
   for (const round of earlierRounds) {
     if (!round.saved || isVoidedScore(round) || round.match.date !== match.date || Boolean(round.match.example) !== Boolean(match.example)) continue;
     for (const result of recordedResults(round)) eligiblePlayers.add(result.id);
   }
-  return reversals.filter(({dailyEffect})=>dailyEffect?.type !== 'player-bonus' || eligiblePlayers.has(dailyEffect.playerId));
+  return eventCards.filter(({dailyEffect})=>dailyEffect?.type !== 'player-bonus' || eligiblePlayers.has(dailyEffect.playerId));
 }
 
 const hasCardData = (item,match,overviewOnly=false) => item.fields.every(field =>
@@ -317,7 +325,7 @@ const rounded = value => Number.isFinite(value) ? Math.round(value * 1e8) / 1e8 
 const average = (points, start, end) => points.slice(start,end).reduce((sum, value) => sum + value, 0) / (end-start);
 export function settle(match, cardId, reversalId, reversalSnapshot,version=scoringVersion,rollCallStart=0,unluckyField) {
   const item = findCard(cardId,version);
-  const reversal = reversalSnapshot ?? reversals.find(card => card.id === reversalId);
+  const reversal = reversalSnapshot ?? reversalDetails(reversalId);
   if (!item || !hasCardData(item,match)) return [];
   if (item.id===unluckyCardId && !unluckyFields.includes(unluckyField)) return [];
   const participants = scoringRows(match);
@@ -433,6 +441,7 @@ export function limitUpLedger(rounds) {
 export function settleDay(rounds, date) {
   const bonusesByRound = new Map();
   const eventChangesByRound = new Map();
+  const eventBonusesByRound = new Map();
   const limitUp = limitUpLedger(rounds);
   const totals = {};
   for (const round of rounds) {
@@ -447,11 +456,14 @@ export function settleDay(rounds, date) {
       totals[player.id].total += boosted?.after ?? result.final;
     }
 
-    const reversal = round.reversalSnapshot ?? reversals.find(card=>card.id===round.reversalId);
+    const reversal = round.reversalSnapshot ?? reversalDetails(round.reversalId);
     if (reversal?.dailyBonuses || ['player-bonus','limit-lead'].includes(reversal?.dailyEffect?.type)) {
       bonusesByRound.set(round.id,applyDailyReversal(round,reversal,totals));
     }
-    if (round.event?.id==='event-half-totals' && round.event.status==='done') {
+    if (round.event?.status!=='done') continue;
+    const event = eventCards.find(card=>card.id===round.event.id);
+    if (isDailyReversal(event)) eventBonusesByRound.set(round.id,applyDailyReversal(round,event,totals));
+    if (round.event.id==='event-half-totals') {
       const changes = Object.values(totals).map(player=>{
         const before = rounded(player.total);
         player.total = rounded(before/2);
@@ -460,7 +472,7 @@ export function settleDay(rounds, date) {
       eventChangesByRound.set(round.id,changes);
     }
   }
-  return {totals:rankTotals(totals),bonusesByRound,eventChangesByRound,limitUp};
+  return {totals:rankTotals(totals),bonusesByRound,eventChangesByRound,eventBonusesByRound,limitUp};
 }
 
 export const dailyTotals = (rounds,date) => settleDay(rounds,date).totals;

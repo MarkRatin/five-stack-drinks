@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sample, settle, settleDay, reversals, drawReversal, eligibleReversals, players} from '../rules.mjs';
+import {drawEvent} from '../events.mjs';
+import {sample, settle, settleDay, reversals, reversalDetails, drawReversal, eligibleReversals, eligibleEvents, players} from '../rules.mjs';
 
 const ids = players.map(player=>player.id);
 const date = '2026-11-25';
-const reversal = id => reversals.find(card=>card.id===id);
+const reversal = reversalDetails;
 function match({ratings=[10,9,8,7,6], assists=[0,0,0,0,0], count=5}={}) {
   const game = sample();
   game.rows = game.rows.map((row,index)=>({...row,rating:ratings[index],assists:assists[index]}));
@@ -87,7 +88,10 @@ test('反轉快照經序列化後仍可重算，舊反轉牌的配分不變',()=
 test('反轉卡觸發機率為 50%，新卡都可被抽中',()=>{
   assert.notEqual(drawReversal(()=>0.499999),null);
   assert.equal(drawReversal(()=>0.5),null);
-  for (const id of ['leader-tax','good-deeds','even-number-pickup']) {
+  assert.equal(reversals.length,11);
+  assert.ok(!reversals.some(card=>card.dailyEffect||card.dailyBonuses));
+  assert.equal(eligibleReversals(false).length,9);
+  for (const id of ['good-deeds','even-number-pickup','event-extra-score','event-void-score']) {
     const index=reversals.findIndex(card=>card.id===id);
     let count=0;
     assert.equal(drawReversal(()=>count++===0 ? 0 : (index+0.1)/reversals.length),id);
@@ -110,20 +114,20 @@ test('指定隊友反轉：四人局檢查缺席者是否先前已入同一個�
   const game = {...match({count:4}),date};
   const granny = reversal('player-bonus-granny');
   const prior = savedRound('prior',[5,4,3,2,1]);
-  assert.equal(eligibleReversals(game).includes(granny),false);
-  assert.equal(eligibleReversals(game,[{...prior,saved:false}]).includes(granny),false);
-  assert.equal(eligibleReversals(game,[{...prior,match:{date:'2026-11-24'}}]).includes(granny),false);
-  assert.equal(eligibleReversals(game,[{...prior,match:{date,example:!game.example}}]).includes(granny),false);
+  assert.equal(eligibleEvents(game).includes(granny),false);
+  assert.equal(eligibleEvents(game,[{...prior,saved:false}]).includes(granny),false);
+  assert.equal(eligibleEvents(game,[{...prior,match:{date:'2026-11-24'}}]).includes(granny),false);
+  assert.equal(eligibleEvents(game,[{...prior,match:{date,example:!game.example}}]).includes(granny),false);
 
   prior.match.example = game.example;
-  const pool = eligibleReversals(game,[prior]);
+  const pool = eligibleEvents(game,[prior]);
   const drawRoll = (pool.indexOf(granny)+0.5)/pool.length;
-  let rolls = [0.49,drawRoll];
-  assert.equal(drawReversal(()=>rolls.shift(),pool),granny.id);
-  assert.equal(drawReversal(()=>0.50,pool),null);
+  let rolls = [0.19,drawRoll];
+  assert.equal(drawEvent(pool,()=>rolls.shift()).id,granny.id);
+  assert.equal(drawEvent(pool,()=>0.20),null);
 
-  const current = savedRound('current',[4,3,2,1],granny);
+  const current = {...savedRound('current',[4,3,2,1]),event:{id:granny.id,status:'done'}};
   assert.equal(totals(settleDay([prior,current],date)).granny,4);
   assert.equal(totals(settleDay([current],date)).granny,undefined);
-  assert.equal(totals(settleDay([prior,{...current,reversalId:null,reversalSnapshot:null}],date)).granny,1);
+  assert.equal(totals(settleDay([prior,{...current,event:{...current.event,status:'sealed'}}],date)).granny,1);
 });
