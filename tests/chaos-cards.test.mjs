@@ -60,3 +60,21 @@ test('三張總覽牌可用基本牌池，隨機項目三欄皆齊全才可抽',
     assert.deepEqual(recordedResults({match:incomplete,cardId:'unlucky-draw',unluckyField:'assists'}),[]);
   }
 });
+
+test('誤餐費180把未超額者排前，兩組分別依距離排序，並列平分', () => {
+  const game = {
+    teamKills:100,
+    rows:rows.map((row,index)=>({
+      ...row,kills:20,assists:[40,38,41,42,38][index],
+      gold:1,damage:1,taken:1,control:1,heal:1,tower:1
+    }))
+  };
+  const cardId = 'meal-allowance';
+  assert.deepEqual(points(settle(game,cardId)),[['0',180,5],['1',178,3.5],['4',178,3.5],['2',181,2],['3',182,1]]);
+  const selectedFour = {...game,scoringIds:['0','1','2','3']};
+  assert.deepEqual(points(settle(selectedFour,cardId)),[['0',180,4],['1',178,3],['2',181,2],['3',182,1]]);
+  assert.ok(eligibleCards(game).some(card=>card.id===cardId));
+  assert.ok(!eligibleCards(game,true).some(card=>card.id===cardId));
+  const missing = {...game,rows:game.rows.map((row,index)=>index===4?{...row,heal:null}:row)};
+  assert.ok(!eligibleCards(missing).some(card=>card.id===cardId));
+});

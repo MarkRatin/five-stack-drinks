@@ -64,6 +64,10 @@ const balancedShare=(row,rows)=>{
 };
 const retiredBoth=card('both','fun','文武雙全','2 × 輸出占比 × 承傷占比 ÷（輸出占比＋承傷占比）。數值越高越前。兩項合計為 0 時以 0 計。','damage taken','%',balancedShare,1,'能打也能扛，兩邊都要有。');
 
+const mealAllowanceLimit = 180;
+const mealAllowanceFields = ['gold','damage','taken','control','heal','tower'];
+const compareMealAllowances = (a, b) => a<=mealAllowanceLimit && b<=mealAllowanceLimit ? b-a : a-b;
+
 const unluckyCardId = 'unlucky-draw';
 export const unluckyFields = Object.freeze(['kills', 'assists', 'tower']);
 const wholeDigits = value => Math.trunc(value).toLocaleString('en-US',{useGrouping:false});
@@ -122,6 +126,9 @@ export const cards = [
   card('gear-display','fun','裝備展示間','經濟占比 − 對塔傷害占比，差值越大越前。','gold tower',' 個百分點',(p,r)=>share(p,r,'gold')-share(p,r,'tower'),1,'裝備出了一整套，對面的塔還在原地。'),
   card('leaky-health','fun','血條漏水','死亡占比 − 承傷占比，差值越大越前。全隊零死亡時同分。','deaths taken',' 個百分點',(p,r)=>r.some(row=>row.deaths>0)?share(p,r,'deaths')-share(p,r,'taken'):0,1,'全隊挨打有份，回泉水怎麼特別有你的份？'),
   card('receipt-lottery','chaos','發票對獎','總經濟末兩碼越接近 88 越前。','gold',' 點差距',p=>Math.abs(p.gold%100-88),-1,'你最接近中獎的一次'),
+  card('meal-allowance','chaos','誤餐費180','經濟、輸出、承傷、控場、治療、對塔六項隊內占比，加上參團率。合計不超過 180% 者優先，越接近 180% 越前。超過 180% 的人排在後面，超得越少越前。','kills assists '+mealAllowanceFields.join(' '),'%',
+    (p,rows,match)=>mealAllowanceFields.reduce((sum,field)=>sum+share(p,rows,field),participationRate(p,match) ?? 0),
+    compareMealAllowances,'蘇總最多就給180，不能再更高了'),
   card('clock-out','fun','誰最接近30歲？','擊殺、死亡和助攻的總和越接近 30 越前。','kills deaths assists',' 次差距',p=>Math.abs(p.kills+p.deaths+p.assists-30),-1,'生日不用填，這場的 KDA 幫你報年齡。'),
   card('two-for-one','fun','傷敵1000自損1000','擊殺和死亡差距越小越前。差距相同時，擊殺較多者優先。','kills deaths',' 次差距',p=>Math.abs(p.kills-p.deaths),-1,'拿一顆頭，還一顆頭。',p=>p.kills),
   card('operator-zero','chaos','客服請按 0','控制效果、治療量、對塔傷害三欄中，數字 0 越多越前。','control heal tower',' 個零',
@@ -323,8 +330,9 @@ export function settle(match, cardId, reversalId, reversalSnapshot,version=scori
       'even-number-pickup':[4,4,2,2]};
     reversalPoints = variants[reversal.id] ?? reversalPoints;
   }
+  const compare = typeof item.direction==='function' ? item.direction : (a,b)=>(b-a)*item.direction;
   const results = participants.map(row=>({id:row.id,name:row.name,value:rounded(item.measure(row,match.rows,match,rollCallStart,unluckyField)),tie:item.tieBreak?.(row) ?? 0}))
-    .sort((a,b)=>a.value===b.value ? b.tie-a.tie : (b.value-a.value)*item.direction);
+    .sort((a,b)=>a.value===b.value ? b.tie-a.tie : compare(a.value,b.value));
   let start = 0;
   while (start < results.length) {
     let end = start + 1;
