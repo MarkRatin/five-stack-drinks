@@ -17,7 +17,12 @@ const icons = {
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${icons[name] || ''}</svg>`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const playerAvatars = {duck:'art/avatar-duck.jpg'};
+const playerAvatars = {
+  duck:'art/avatar-duck.jpg',
+  trade:'art/avatar-trade.jpg?v=gray',
+  protein:'art/avatar-protein.jpg?v=crayon',
+  granny:'art/avatar-granny.jpg'
+};
 const root = document.querySelector('#view');
 const live = document.querySelector('#announce');
 const key = 'five-stack-demo-v1';
