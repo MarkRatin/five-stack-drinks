@@ -1,4 +1,4 @@
-import {isVoidedScore, boardEvents, workflowReversals, limitUpEventId, limitUpTurns, limitUpMultiplier, waterGhostEventId} from './events.mjs?v=event-powers';
+import {isVoidedScore, boardEvents, legacyBoardEvent, workflowReversals, limitUpEventId, limitUpTargets, limitUpTurns, limitUpMultiplier, waterGhostEventId} from './events.mjs?v=tied-score-effects';
 
 export const players = [
   { id: 'duck', name: '南山鴨霸天王', color: 'brick' },
@@ -27,7 +27,7 @@ const number = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 2});
 export const fmt = value => Number.isFinite(value) ? number.format(value) : '—';
 const totalNumber = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 8});
 export const fmtTotal = value => totalNumber.format(value);
-export const scoringVersion = 5;
+export const scoringVersion = 6;
 
 export const scoringRows = match => match.rows.filter(row => !match.scoringIds || match.scoringIds.includes(row.id));
 
@@ -130,7 +130,7 @@ export const cards = [
     (p,rows,match)=>mealAllowanceFields.reduce((sum,field)=>sum+share(p,rows,field),participationRate(p,match) ?? 0),
     compareMealAllowances,'蘇總最多就給180，不能再更高了'),
   card('clock-out','fun','誰最接近30歲？','擊殺、死亡和助攻的總和越接近 30 越前。','kills deaths assists',' 次差距',p=>Math.abs(p.kills+p.deaths+p.assists-30),-1,'生日不用填，這場的 KDA 幫你報年齡。'),
-  card('two-for-one','fun','傷敵1000自損1000','擊殺和死亡差距越小越前。差距相同時，擊殺較多者優先。','kills deaths',' 次差距',p=>Math.abs(p.kills-p.deaths),-1,'拿一顆頭，還一顆頭。',p=>p.kills),
+  card('two-for-one','fun','傷敵1000自損1000','擊殺和死亡的差距越小越前。差距相同者並列。','kills deaths',' 次差距',p=>Math.abs(p.kills-p.deaths),-1,'拿一顆頭，還一顆頭。'),
   card('operator-zero','chaos','客服請按 0','控制效果、治療量、對塔傷害三欄中，數字 0 越多越前。','control heal tower',' 個零',
     p=>[p.control,p.heal,p.tower].filter(value=>value===0).length,1,'您撥打的三項服務，有兩項無人接聽。'),
   card('too-long','chaos','戰績太長不看','擊殺、死亡、助攻的數字總位數越少越前。每個 0 算一位，斜線不算。','kills deaths assists',' 位數',
@@ -203,11 +203,16 @@ const version4Rules = {
   poor:{category:'chaos',rule:'總經濟最低者優先。',fields:['gold'],unit:'',measure:p=>p.gold,direction:-1,punch:'打開裝備商店，最富有的東西是願望清單。'}
 };
 
+const version5Rules = {
+  'two-for-one':{rule:'擊殺和死亡差距越小越前。差距相同時，擊殺較多者優先。',tieBreak:p=>p.kills}
+};
+
 function findCard(id,version) {
   if(id===legacyLastHit.id) return legacyLastHit;
   const current=id===retiredBoth.id ? retiredBoth : cards.find(item=>item.id===id);
   if(!current || version>=scoringVersion) return current;
-  return {...current,...version4Rules[id],...(version<=3?version3Rules[id]:null),...(version<=2?version2Rules[id]:null),...(version===1?previousRules[id]:null)};
+  return {...current,...version5Rules[id],...(version<=4?version4Rules[id]:null),...(version<=3?version3Rules[id]:null),
+    ...(version<=2?version2Rules[id]:null),...(version===1?previousRules[id]:null)};
 }
 
 const basePoints = [5,4,3,2,1];
@@ -324,7 +329,7 @@ export const reversalDetails = id => reversals.find(card=>card.id===id) ?? origi
 export function eventDetails(event) {
   const current=eventCards.find(card=>card.id===event?.id);
   // Event records saved before a rule update have no effectVersion.
-  if (current?.effectVersion && !event.effectVersion) return reversalDetails(event.id);
+  if (current?.effectVersion && !event.effectVersion) return legacyBoardEvent(event.id) ?? reversalDetails(event.id);
   return current;
 }
 
@@ -467,11 +472,30 @@ export function limitUpLedger(rounds) {
     if (bonuses.length) bonusesByRound.set(round.id, bonuses);
 
     const event = round.event;
-    if (event?.id===limitUpEventId && event.status==='done' && event.playerId) {
-      remaining.set(event.playerId, (remaining.get(event.playerId) ?? 0)+limitUpTurns);
+    if (event?.id===limitUpEventId && event.status==='done') {
+      for (const id of limitUpTargets(event)) {
+        remaining.set(id, (remaining.get(id) ?? 0)+limitUpTurns);
+      }
     }
   }
   return {remaining,bonusesByRound};
+}
+
+function swapBottomTotals(totals, groupSwap) {
+  const ranking = rankTotals(totals);
+  const last = ranking.at(-1);
+  if (!last) return [];
+  const next = groupSwap ? ranking.findLast(row=>row.total>last.total) : ranking.at(-2);
+  if (!next || next.total===last.total) return [];
+  const targets = groupSwap
+    ? [...ranking.filter(row=>row.total===last.total),...ranking.filter(row=>row.total===next.total)]
+    : [last,next];
+  const lastTotal = groupSwap ? last.total : totals[last.id].total;
+  const nextTotal = groupSwap ? next.total : totals[next.id].total;
+  return targets.map(({id,name,total:before})=>{
+    totals[id].total = before===last.total ? nextTotal : lastTotal;
+    return {id,name,before,after:rounded(totals[id].total)};
+  });
 }
 
 export function settleDay(rounds, date) {
@@ -520,18 +544,7 @@ export function settleDay(rounds, date) {
       eventChangesByRound.set(round.id,changes);
     }
     if (round.event.id===waterGhostEventId) {
-      const [secondLast,last] = rankTotals(totals).slice(-2);
-      const changes = [];
-      if (last && last.total!==secondLast.total) {
-        const previousLastTotal = totals[last.id].total;
-        totals[last.id].total = totals[secondLast.id].total;
-        totals[secondLast.id].total = previousLastTotal;
-        changes.push(
-          {id:last.id,name:last.name,before:last.total,after:secondLast.total},
-          {id:secondLast.id,name:secondLast.name,before:secondLast.total,after:last.total}
-        );
-      }
-      eventChangesByRound.set(round.id,changes);
+      eventChangesByRound.set(round.id,swapBottomTotals(totals,Boolean(event?.effectVersion)));
     }
   }
   return {totals:rankTotals(totals),bonusesByRound,eventChangesByRound,eventBonusesByRound,limitUp};

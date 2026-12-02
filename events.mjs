@@ -21,7 +21,7 @@ export const workflowReversals = [
   }
 ];
 
-export const boardEvents = [
+const legacyBoardEvents = [
   {
     id: 'event-half-totals',
     name: '校正回歸',
@@ -45,6 +45,21 @@ export const boardEvents = [
   }
 ];
 
+const tiedBoardEffects = {
+  [limitUpEventId]:{
+    description:'鎖定翻牌當下當日總榜的所有最低分玩家。每人接下來三筆有自己參與的新計分，當局分數各加 50%。',
+    pointsNote:'並列墊底者各有三筆額度。缺席保留額度，同場加算與加賽各算一筆，可跨日使用。再抽中同一人就多三筆，每筆仍加 50%。'
+  },
+  [waterGhostEventId]:{
+    description:'本筆計分入帳後，最低分與次低分的兩組玩家，各自換成另一組的當日總分。',
+    pointsNote:'四人局、五人局都看完整當日總榜。並列者整組交換。全榜只有一種分數時，分數照舊。'
+  }
+};
+export const boardEvents = legacyBoardEvents.map(card=>tiedBoardEffects[card.id]
+  ? {...card,...tiedBoardEffects[card.id],effectVersion:2}
+  : card);
+export const legacyBoardEvent = id => legacyBoardEvents.find(card=>card.id===id);
+
 export function drawEvent(pool, random = Math.random) {
   if (!pool.length || random() >= eventChance) return null;
   const {id,effectVersion} = pool[Math.floor(random()*pool.length)];
@@ -56,9 +71,14 @@ export const pendingWorkflow = round => round?.workflows?.find(item=>item.status
 export const isVoidedScore = round => pendingWorkflow(round)?.id==='event-void-score';
 export const isUnfinishedEvent = round => round.saved && (round.event?.status==='sealed' || Boolean(pendingWorkflow(round)));
 
-export function pickLimitUpPlayer(ranking, random = Math.random) {
+export function pickLimitUpPlayers(ranking) {
   const last = ranking.at(-1);
-  if (!last) return null;
-  const tied = ranking.filter(player=>player.total===last.total);
-  return tied.length === 1 ? last.id : tied[Math.floor(random()*tied.length)].id;
+  return ranking.filter(player=>player.total===last?.total).map(player=>player.id);
 }
+
+export function pickLimitUpPlayer(ranking, random = Math.random) {
+  const tied = pickLimitUpPlayers(ranking);
+  return tied.length > 1 ? tied[Math.floor(random()*tied.length)] : tied[0] ?? null;
+}
+
+export const limitUpTargets = event => event.playerIds ?? (event.playerId ? [event.playerId] : []);

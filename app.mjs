@@ -1,9 +1,9 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, eventCards, eventDetails, reversalDetails, eligibleEvents, dateInTaipei, fmt, fmtTotal, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=event-powers';
-import {workflowReversals, pendingWorkflow, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore, limitUpEventId, pickLimitUpPlayer} from './events.mjs?v=event-powers';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=tied-score-effects';
+import {workflowReversals, pendingWorkflow, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore, limitUpEventId, limitUpTargets, pickLimitUpPlayer, pickLimitUpPlayers} from './events.mjs?v=tied-score-effects';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
 import {tarotArt} from './tarot.mjs?v=event-powers';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=event-powers';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=tied-score-effects';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -294,6 +294,10 @@ function reversalNotice(round,reversal,results,currentMatch,preview) {
   return `<div class="reversal tarot-reversal tarot-reversal-note">${tarotArt(reversal.id)}<div><p>反轉牌 · <strong>${esc(reversal.name)}</strong><br><strong>${scope}</strong><br>${esc(reversalText(reversal,currentMatch))}</p>${bonuses}</div></div>`;
 }
 const workflowCard = id => workflowReversals.find(card=>card.id===id);
+function limitUpNames(event) {
+  const targets=limitUpTargets(event);
+  return players.filter(({id})=>targets.includes(id)).map(({name})=>name);
+}
 function workflowDetail(round, workflow) {
   const {originalCard,addedRoundId} = workflow;
   if (originalCard) return `<p>${esc(originalCard)}已作廢${workflow.status==='pending'?'，待重抽':'，已用新牌補回這筆計分'}。</p>`;
@@ -321,8 +325,8 @@ function eventNotice(round) {
       : '<p>當日總分照舊。</p>';
   }
   if (card.id===limitUpEventId) {
-    const target=players.find(player=>player.id===round.event.playerId);
-    if (target) detail=`<p><strong>${esc(target.name)}</strong>取得 3 筆漲停加成。</p>`;
+    const names=limitUpNames(round.event);
+    if (names.length) detail=`<p><strong>${esc(names.join('、'))}</strong>${names.length>1?'各':''}取得 3 筆漲停加成。</p>`;
   }
   return `<div class="event-notice"><div class="tarot-frame tarot-event event-thumbnail">${tarotArt(card.id)}</div>
     <div><strong>事件卡 · ${esc(card.name)}</strong><p>${esc(card.description)}</p>${detail}</div></div>`;
@@ -1072,9 +1076,10 @@ async function openEvent(trigger) {
   let outcome='';
   if (event.id===limitUpEventId) {
     const ranking=dailyTotals(leagueRounds(example),round.match.date);
-    event.playerId=pickLimitUpPlayer(ranking);
-    const name=players.find(player=>player.id===event.playerId)?.name;
-    outcome=name ? `${name}取得 3 筆漲停加成。` : '';
+    if (card.effectVersion) event.playerIds=pickLimitUpPlayers(ranking);
+    else event.playerId=pickLimitUpPlayer(ranking);
+    const names=limitUpNames(event);
+    if (names.length) outcome=`${names.join('、')}${names.length>1?'各':''}取得 3 筆漲停加成。`;
     event.status='done';
   } else if (event.id==='event-half-totals') {
     outcome='當日總榜減半。';

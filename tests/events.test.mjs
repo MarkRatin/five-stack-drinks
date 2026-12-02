@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawEvent,isUnfinishedEvent,isVoidedScore,pickLimitUpPlayer,limitUpEventId,waterGhostEventId} from '../events.mjs';
+import {drawEvent,isUnfinishedEvent,isVoidedScore,pickLimitUpPlayer,pickLimitUpPlayers,limitUpEventId,waterGhostEventId} from '../events.mjs';
 import {fmtTotal,players,eventCards,settleDay,limitUpLedger} from '../rules.mjs';
 
 const date = '2026-12-01';
@@ -66,13 +66,30 @@ test('水鬼卡翻開後交換本筆入帳後的榜尾兩人，包含本局缺�
   assert.deepEqual(totals(reloaded),{duck:13,trade:10,protein:7,granny:3,bun:-1});
 });
 
-test('水鬼卡在五人同分時保留總分，倒數第二分並列時以榜上排列為準',()=>{
+test('舊版水鬼卡重算時沿用榜上排列的交換規則',()=>{
   const event = seal(waterGhostEventId,'done');
   const tiedLast = record('tied-last',[5,4,3,2,2],{event});
   assert.deepEqual(totals([tiedLast]),{duck:5,trade:4,protein:3,bun:2,granny:2});
   assert.deepEqual(settleDay([tiedLast],date).eventChangesByRound.get('tied-last'),[]);
   const tiedSecondLast = record('tied-second-last',[5,4,2.5,2.5,1],{event});
   assert.deepEqual(totals([tiedSecondLast]),{duck:5,trade:4,protein:2.5,granny:2.5,bun:1});
+});
+
+test('新版水鬼卡交換兩組不同的榜尾分數，並列者一起交換',()=>{
+  const card=eventCards.find(({id})=>id===waterGhostEventId);
+  const event=drawEvent([card],fixedRandom(0,0));
+  const above=record('above',[11,10,6,6,1],{event});
+  assert.deepEqual(totals([above]),{duck:11,trade:10,protein:6,bun:6,granny:1});
+  event.status='done';
+  assert.deepEqual(totals([above]),{duck:11,trade:10,granny:6,protein:1,bun:1});
+  assert.deepEqual(settleDay([above],date).eventChangesByRound.get('above').map(({before,after})=>[before,after]),
+    [[1,6],[6,1],[6,1]]);
+  const both=record('both',[11,6,6,1,1],{event});
+  assert.deepEqual(totals([both]),{duck:11,bun:6,granny:6,trade:1,protein:1});
+  const four=record('four',[11,6,1,1],{event});
+  assert.deepEqual(totals(JSON.parse(JSON.stringify([four]))),{duck:11,protein:6,bun:6,trade:1});
+  const allTied=record('all-tied',[3,3,3,3],{event});
+  assert.deepEqual(settleDay([allTied],date).eventChangesByRound.get('all-tied'),[]);
 });
 
 test('金色33來遲在翻牌後按四、五人總榜加 2 分，並列占到第 3 名則平分',()=>{
@@ -140,12 +157,30 @@ test('作廢暫時排除原筆與反轉，補回後只納入替換後的分數',
 
 const limitUp = (playerId,status='done')=>({...seal(limitUpEventId,status),playerId});
 
-test('漲停只從總榜最後一名抽選，並列的每一人都有機會',()=>{
+test('舊版漲停從並列最低分玩家中抽選一人',()=>{
   const ranking=[{id:'duck',total:5},{id:'bun',total:2},{id:'granny',total:2}];
   assert.equal(pickLimitUpPlayer(ranking,fixedRandom(0.49)),'bun');
   assert.equal(pickLimitUpPlayer(ranking,fixedRandom(0.5)),'granny');
   assert.equal(pickLimitUpPlayer(ranking.slice(0,2),()=>assert.fail('單獨墊底不必抽選')),'bun');
   assert.equal(pickLimitUpPlayer([]),null);
+});
+
+test('新版漲停將額度給翻牌當下所有最低分玩家，按個人參與的計分扣除',()=>{
+  const card=eventCards.find(({id})=>id===limitUpEventId);
+  const event=drawEvent([card],fixedRandom(0,0));
+  const opening=record('opening',[11,10,6,2,2],{event});
+  event.playerIds=pickLimitUpPlayers(settleDay([opening],date).totals);
+  assert.deepEqual(event.playerIds,['bun','granny']);
+  assert.deepEqual(pickLimitUpPlayers([]),[]);
+  assert.deepEqual(pickLimitUpPlayers(settleDay([record('tie',[3,3,3,3])],date).totals),ids.slice(0,4));
+  assert.equal(limitUpLedger([opening]).remaining.size,0);
+  event.status='done';
+  const four=record('four',[5,4,3,2]);
+  const tomorrow=record('tomorrow',[5,4,3,4,6],{match:{date:'2026-12-02'}});
+  const ledger=limitUpLedger(JSON.parse(JSON.stringify([opening,four,tomorrow])));
+  assert.deepEqual([...ledger.remaining],[['bun',1],['granny',2]]);
+  assert.deepEqual(ledger.bonusesByRound.get('four').map(({id,after})=>[id,after]),[['bun',3]]);
+  assert.deepEqual(ledger.bonusesByRound.get('tomorrow').map(({id,after})=>[id,after]),[['bun',6],['granny',9]]);
 });
 
 test('漲停只加成鎖定玩家後續三筆，可同局加算或跨日，缺席保留額度',()=>{

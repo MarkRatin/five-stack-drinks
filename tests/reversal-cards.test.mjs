@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawEvent} from '../events.mjs';
-import {sample, settle, settleDay, reversals, reversalDetails, drawReversal, eligibleReversals, eligibleEvents, eventCards, players} from '../rules.mjs';
+import {sample, settle, settleDay, reversals, reversalDetails, recordedResults, drawReversal, eligibleReversals, eligibleEvents, eventCards, players} from '../rules.mjs';
 
 const ids = players.map(player=>player.id);
 const date = '2026-11-25';
@@ -18,6 +18,36 @@ function savedRound(id, scores, card=null) {
     reversalId:card?.id ?? null,reversalSnapshot:card};
 }
 const totals = result => Object.fromEntries(result.totals.map(({id,total})=>[id,total]));
+
+test('命運逆轉並列者平分倒轉後所占名次的分數',()=>{
+  const five=settleCard(match({ratings:[10,9,9,7,6]}),'reverse');
+  assert.deepEqual(five.map(({rank,base,final})=>[rank,base,final]),
+    [[1,5,1],[2,3.5,2.5],[2,3.5,2.5],[4,2,4],[5,1,5]]);
+  const four=settleCard(match({ratings:[10,10,8,7,6],count:4}),'reverse');
+  assert.deepEqual(four.map(({rank,final})=>[rank,final]),[[1,1.5],[1,1.5],[3,3],[4,4]]);
+  const tiedGroups=settleCard(match({ratings:[10,10,8,7,7]}),'reverse');
+  assert.deepEqual(tiedGroups.map(row=>row.final),[1.5,1.5,3,4.5,4.5]);
+  assert.deepEqual(settleCard(match({ratings:[7,7,7,7,7]}),'reverse').map(row=>row.final),[3,3,3,3,3]);
+});
+
+test('命運逆轉無並列時照常反轉，重新讀取也保留並列配分',()=>{
+  assert.deepEqual(settleCard(match(),'reverse').map(row=>row.final),[1,2,3,4,5]);
+  assert.deepEqual(settleCard(match({count:4}),'reverse').map(row=>row.final),[1,2,3,4]);
+  const game=match({ratings:[10,9,9,7,6]});
+  const saved={saved:true,match:game,cardId:'star',reversalId:'reverse'};
+  assert.deepEqual(recordedResults(saved).map(row=>row.final),[1,2.5,2.5,4,5]);
+  const snapshot=JSON.parse(JSON.stringify(reversal('reverse')));
+  assert.deepEqual(recordedResults({...saved,reversalSnapshot:snapshot}).map(row=>row.final),[1,2.5,2.5,4,5]);
+});
+
+test('傷敵1000自損1000只比較擊殺死亡差距，四人和五人都允許並列',()=>{
+  const game=match();
+  game.rows.forEach((row,index)=>Object.assign(row,{kills:[8,2,5,1,1][index],deaths:[9,3,7,5,6][index]}));
+  assert.deepEqual(settle(game,'two-for-one').slice(0,2).map(({rank,final})=>[rank,final]),[[1,4.5],[1,4.5]]);
+  assert.deepEqual(settle(game,'two-for-one',null,null,5).slice(0,2).map(({rank,final})=>[rank,final]),[[1,5],[2,4]]);
+  game.scoringIds=ids.slice(0,4);
+  assert.deepEqual(settle(game,'two-for-one').slice(0,2).map(({rank,final})=>[rank,final]),[[1,3.5],[1,3.5]]);
+});
 
 test('雙號取餐：五人及四人的原始名次配分',()=>{
   assert.deepEqual(settleCard(match(),'even-number-pickup').map(row=>row.final),[5,5,3,3,1]);
@@ -39,9 +69,15 @@ test('好人有好報：助攻最多者加 2，未參與計分者不列入',()=>
 });
 
 test('好人有好報：並列最多平分 2 分，全員零助攻不加分',()=>{
-  const tied=settleCard(match({assists:[10,10,10,0,0]}),'good-deeds');
-  for (const [index,row] of tied.entries()) {
-    assert.ok(Math.abs(row.final-([5,4,3,2,1][index]+(index<3?2/3:0)))<1e-7);
+  for (const count of [4,5]) {
+    for (let winners=1;winners<=count;winners++) {
+      const assists=ids.map((_,index)=>index<winners?10:0);
+      const tied=settleCard(match({count,assists}),'good-deeds');
+      for (const [index,row] of tied.entries()) {
+        const bonus=index<winners?2/winners:0;
+        assert.ok(Math.abs(row.final-(count-index+bonus))<1e-7);
+      }
+    }
   }
   assert.deepEqual(settleCard(match(),'good-deeds').map(row=>row.final),[5,4,3,2,1]);
   const incomplete=match({assists:[1,2,3,4,5]});
