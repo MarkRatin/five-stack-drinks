@@ -1,9 +1,9 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, dateInTaipei, fmt, fmtTotal, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=meal-allowance';
-import {eventCards, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore} from './events.mjs?v=gold-events-20';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=limit-up';
+import {eventCards, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore, limitUpEventId, pickLimitUpPlayer} from './events.mjs?v=limit-up';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
-import {tarotArt} from './tarot.mjs?v=meal-allowance';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=meal-allowance';
+import {tarotArt} from './tarot.mjs?v=limit-up';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=limit-up';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -11,11 +11,13 @@ const icons = {
   check:'<path d="m5 12 4 4L19 6"/>',
   back:'<path d="M19 12H5m6-6-6 6 6 6"/>',
   cards:'<rect x="7" y="3" width="12" height="17" rx="2"/><path d="m16 20-9.3 1.3a2 2 0 0 1-2.3-1.7L2.8 8.4a2 2 0 0 1 1.6-2.3L7 5.7M13 7v8m-4-4h8"/>',
+  flame:'<path d="M12 21.5a6.4 6.4 0 0 1-6.5-6.2c0-2 1-4 2.8-5.6-.1 1.6.5 2.9 1.3 3.4 1.6-2.2 2.4-5.3 1.7-8.7C15.1 6.5 18 10.5 18 14.9c0 3.7-2.5 6.6-6 6.6Z" fill="currentColor" stroke="none"/><path d="M12 19.8c-1.5 0-2.4-1-2.4-2.2 0-1.1.7-2.4 2-3.4.1 1 .6 1.6 1.1 1.9.4-.4.6-1.1.5-1.9 1.1.9 1.6 2 1.6 3.2 0 1.4-1.1 2.4-2.8 2.4Z" fill="#ffc277" stroke="none"/>',
   cup:'<path d="M5 8h15l-2 12H8L5 8Zm8 0 2-5h4M7 13h11"/>',
   book:'<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 1 1 0-4h12V6M5 18V6a2 2 0 0 1 2-2m2 4h6m-6 4h5"/>'
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${icons[name] || ''}</svg>`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const playerAvatars = {duck:'art/avatar-duck.jpg'};
 const root = document.querySelector('#view');
 const live = document.querySelector('#announce');
 const key = 'five-stack-demo-v1';
@@ -70,9 +72,10 @@ function rememberMatchCard(round, cardId) {
   persist();
 }
 const boardKey = (date,example) => example ? 'example-'+date : date;
-const boardRounds = (date,example) => savedOn(date).filter(round=>round.match.example===example);
+const leagueRounds = example => state.rounds.filter(round=>round.saved&&Boolean(round.match.example)===example);
+const boardRounds = (date,example) => leagueRounds(example).filter(round=>round.match.date===date);
 function earlierRounds(round) {
-  const index = state.rounds.findIndex(item=>item.id===round.id);
+  const index = round.saved ? state.rounds.findIndex(item=>item.id===round.id) : -1;
   return index === -1 ? state.rounds : state.rounds.slice(0,index);
 }
 const signed = () => match && validMatch(match);
@@ -158,11 +161,12 @@ function issues(current = match) {
   return '';
 }
 
-function scorePanel(date, example=Boolean(match?.example)) {
+function scorePanel(date, example=Boolean(match?.example), {heading, allowTieBreak=true} = {}) {
   const games=boardRounds(date,example).filter(round=>!isVoidedScore(round));
   const matches=new Set(games.map(matchId)).size;
   const count=`${matches} 局${games.length>matches?` · ${games.length} 筆計分`:''}`;
-  const ranking=dailyTotals(games,date);
+  const {totals:ranking,limitUp}=settleDay(leagueRounds(example),date);
+  const activeBoosts=route()==='play' ? players.filter(player=>limitUp.remaining.get(player.id)>0) : [];
   const scoreKey=boardKey(date,example);
   const last=ranking.length ? ranking.filter(p=>p.total===ranking.at(-1).total) : [];
   const agreed=last.find(row=>row.id===state.tiebreak[scoreKey]);
@@ -172,10 +176,18 @@ function scorePanel(date, example=Boolean(match?.example)) {
       : `${current?'目前飲料贊助商':'飲料贊助商'} · ${(agreed || last[0]).name}`;
   const rows=ranking.length?ranking:(match?.date===date ? scoringRows(match) : players);
   return `<section class="panel" aria-labelledby="score-heading">
-    <div class="score-head"><div class="panel-head"><div><h2 id="score-heading">${example?'範例排行榜':current?'今日排行榜':'當日排行榜'}</h2><p>已入帳 ${count}${example?' · 試玩範例':''}</p></div><span class="score-date">${esc(show(date))}</span></div></div>
-    <ol class="score-list">${rows.map((p,i)=>`<li><span class="rank">${ranking.length ? 1+rows.filter(row=>row.total>p.total).length : String(i+1).padStart(2,'0')}</span><span class="initial ${p.color}" aria-hidden="true">${esc(p.name[0])}</span><span class="score-label">${esc(p.name)}</span><span class="points">${ranking.length?fmtTotal(p.total):'—'}</span></li>`).join('')}</ol>
+    <div class="score-head"><div class="panel-head"><div><h2 id="score-heading">${heading ?? (example?'範例排行榜':current?'今日排行榜':'當日排行榜')}</h2><p>已入帳 ${count}${example?' · 試玩範例':''}</p></div><span class="score-date">${esc(show(date))}</span></div></div>
+    <ol class="score-list">${rows.map((player,index)=>{
+      const rank=ranking.length ? 1+rows.filter(row=>row.total>player.total).length : String(index+1).padStart(2,'0');
+      const image=playerAvatars[player.id];
+      const avatar=image ? `<img class="initial-image" src="${image}" alt="" width="30" height="30">` : esc(player.name[0]);
+      const remaining=limitUp.remaining.get(player.id);
+      const status=remaining>0 ? `漲停加成，剩 ${remaining} 筆` : '';
+      return `<li><span class="rank">${rank}</span><span class="initial ${player.color}" aria-hidden="true">${avatar}${status?`<span class="limit-up-flame" title="${esc(status)}">${icon('flame')}</span>`:''}</span><span class="score-label">${esc(player.name)}${status?`<span class="sr-only">，${esc(status)}</span>`:''}</span><span class="points">${ranking.length?fmtTotal(player.total):'—'}</span></li>`;
+    }).join('')}</ol>
     <div class="score-note">${icon('cup')}${esc(summary)}</div>
-    ${last.length>1?`<div class="pad"><label class="field">加賽後請客的人<select data-tie-date="${esc(scoreKey)}"><option value="">待加賽</option>${last.map(row=>`<option value="${row.id}" ${agreed?.id===row.id?'selected':''}>${esc(row.name)}</option>`).join('')}</select></label></div>`:''}</section>`;
+    ${activeBoosts.length?`<div class="score-note limit-up-progress">${icon('cards')}<div><strong>漲停加成</strong><br>${activeBoosts.map(({id,name})=>`${esc(name)} · 剩 ${limitUp.remaining.get(id)} 筆`).join('、')}</div></div>`:''}
+    ${allowTieBreak&&last.length>1?`<div class="pad"><label class="field">加賽後請客的人<select data-tie-date="${esc(scoreKey)}"><option value="">待加賽</option>${last.map(row=>`<option value="${row.id}" ${agreed?.id===row.id?'selected':''}>${esc(row.name)}</option>`).join('')}</select></label></div>`:''}</section>`;
 }
 const statViews = {
   overview:[['K／D／A',row=>[row.kills,row.deaths,row.assists].every(Number.isFinite)?[row.kills,row.deaths,row.assists].join('/'):null],
@@ -262,7 +274,7 @@ function reversalNotice(round,reversal,results,currentMatch,preview) {
   let bonuses = '';
   if(isDailyReversal(reversal) && results.length) {
     const prior = earlierRounds(round).filter(item=>Boolean(item.match.example)===Boolean(currentMatch.example));
-    const current = {...round, match:currentMatch, results, saved:true, reversalId:reversal.id, reversalSnapshot:reversal};
+    const current = {...round, event:null, match:currentMatch, results, saved:true, reversalId:reversal.id, reversalSnapshot:reversal};
     const awards = settleDay([...prior,current],currentMatch.date).bonusesByRound.get(round.id) ?? [];
     const label = preview ? '確認入帳時的當日總榜調整' : '當日總榜調整';
     if(awards.length) bonuses = `<p class="reversal-bonuses">${label} · ${awards.map(({name,bonus})=>`${esc(name)} ${bonus>0?'+':''}${fmt(bonus)} 分`).join('、')}</p>`;
@@ -281,9 +293,13 @@ function eventNotice(round) {
   if (originalCard) detail = `<p>${esc(originalCard)}已作廢${isVoidedScore(round)?'，待重抽':'，已用新牌補回這筆計分'}。</p>`;
   if (addedRoundId) detail = `<p>加賽已入帳。<a href="${historyHref(round.match.date,addedRoundId)}">查看加賽戰報</a></p>`;
   if (card.id==='event-half-totals') {
-    const games=boardRounds(round.match.date,Boolean(round.match.example));
+    const games=leagueRounds(Boolean(round.match.example));
     const changes=settleDay(games,round.match.date).eventChangesByRound.get(round.id) ?? [];
     detail=`<p>${changes.map(({name,before,after})=>`${esc(name)} ${fmtTotal(before)} → ${fmtTotal(after)}`).join('、')}</p>`;
+  }
+  if (card.id===limitUpEventId) {
+    const target=players.find(player=>player.id===round.event.playerId);
+    if (target) detail=`<p><strong>${esc(target.name)}</strong>取得 3 筆漲停加成。</p>`;
   }
   return `<div class="event-notice"><div class="tarot-frame tarot-event event-thumbnail">${tarotArt(card.id)}</div>
     <div><strong>事件卡 · ${esc(card.name)}</strong><p>${esc(card.description)}</p>${detail}</div></div>`;
@@ -291,7 +307,12 @@ function eventNotice(round) {
 function resultPanel(round,card,currentMatch,results,actions,preview,scoreLabel='') {
     if (isVoidedScore(round) && !round.rerollId) return `<section class="panel pad" aria-labelledby="result-h"><h2 id="result-h" tabindex="-1">原計分已作廢</h2>${eventNotice(round)}</section>`;
     const reversal=selectedReversal(round);
-    const displayReversal=reversalRevealed(round)&&reversal;
+    const revealed=reversalRevealed(round);
+    const displayReversal=revealed&&reversal;
+    const example=Boolean(currentMatch.example);
+    const source=preview ? [...earlierRounds(round).filter(item=>Boolean(item.match.example)===example),
+      {...round,match:currentMatch,results,saved:true,event:null}] : leagueRounds(example);
+    const boosts=revealed ? limitUpLedger(source).bonusesByRound.get(round.id) ?? [] : [];
     const revealedRule=card.id==='unlucky-draw' ? unluckyRule(selectedUnluckyField(round)) : '';
     const playersById = new Map(currentMatch.rows.map(row=>[row.id,row]));
     const isBrotherCard=card.id==='brother-stand-in';
@@ -327,7 +348,13 @@ function resultPanel(round,card,currentMatch,results,actions,preview,scoreLabel=
       ${currentMatch.rows.some(row=>!row.hero)&&!preview?'<p class="subtle result-no-reversal">這局有未記錄的英雄，可在「更正戰績」補填。</p>':''}
       ${reversalNotice(round,reversal,results,currentMatch,preview)}
       ${round.saved?eventNotice(round):''}
-      ${results.length ? `<div class="score-result">${results.map(row=>`<div class="result-row"><span class="rank">${row.rank}</span><span class="result-player"><span class="score-label">${esc(row.name)}</span><span class="played-hero">${renderPlayerNote(row)}</span></span><span class="detail">${displayCardMetric(row)}</span><span class="points">${displayReversal&&row.base!==row.final?`<span class="detail"><del>${fmt(row.base)}</del></span>`:''}${fmt(displayReversal?row.final:row.base)} 分</span></div>`).join('')}</div>`:'<p class="notice">原本抽中的卡需要完整數字，請先更正戰績。</p>'}
+      ${boosts.length?`<div class="limit-up-notice">${boosts.map(({name,before,after,remaining})=>
+        `<p>漲停 +50% · ${esc(name)} ${fmtTotal(before)} → ${fmtTotal(after)} 分 · 本筆入帳後剩 ${remaining} 筆</p>`).join('')}</div>`:''}
+      ${results.length ? `<div class="score-result">${results.map(row=>{
+        const boost=boosts.find(item=>item.id===row.id);
+        const final=boost?.after ?? (displayReversal?row.final:row.base);
+        return `<div class="result-row"><span class="rank">${row.rank}</span><span class="result-player"><span class="score-label">${esc(row.name)}</span><span class="played-hero">${renderPlayerNote(row)}</span></span><span class="detail">${displayCardMetric(row)}</span><span class="points">${displayReversal&&row.base!==row.final?`<span class="detail"><del>${fmt(row.base)}</del></span>`:''}${boost?fmtTotal(final):fmt(final)} 分</span></div>`;
+      }).join('')}</div>`:'<p class="notice">原本抽中的卡需要完整數字，請先更正戰績。</p>'}
       ${actions}
     </section>`;
 }
@@ -521,7 +548,7 @@ function historyDetail(round) {
     ${historyMessage?`<p class="notice good" role="status">${esc(historyMessage)}</p>`:''}
     ${draft?.editing?editor(draft.match,true):''}
     ${additionalScores.history?additionalScorePanel(additionalScores.history):card?resultPanel(displayRound,card,round.match,results,actions,isReroll):`<section class="panel pad">${panelHead('計分結果','這場紀錄的計分卡已無法讀取。')}${actions}</section>`}
-    </div><aside>${matchStatsPanel(round.match,historyStatsGroup,true)}</aside></div>`;
+    </div><aside class="stack">${scorePanel(historyDate,Boolean(round.match.example),{heading:'當日總積分',allowTieBreak:false})}${matchStatsPanel(round.match,historyStatsGroup,true)}</aside></div>`;
 }
 function tarotEntry(item, category) {
   const type=category==='event'?'事件卡':categoryNames[category] ?? '反轉卡';
@@ -840,7 +867,12 @@ function save() {
     announce('請補齊這場各筆計分使用的戰績數字。');
     return;
   }
-  if (!updated) attachEvent(round);
+  if (!updated) {
+    const originalIndex=state.rounds.indexOf(round);
+    state.rounds.splice(originalIndex,1);
+    state.rounds.push(round);
+    attachEvent(round);
+  }
   historyDate=match.date;
   edit=false; review=true;
   showSavedScore(round,updated?'本局分數已更新。':'本局已入帳。');
@@ -914,7 +946,16 @@ function openEvent() {
   const round=unfinishedEvent();
   if (round?.event.status!=='sealed') return;
   const event=round.event;
-  if (event.id==='event-half-totals') {
+  const example=Boolean(round.match.example);
+  let outcome='';
+  if (event.id===limitUpEventId) {
+    const ranking=dailyTotals(leagueRounds(example),round.match.date);
+    event.playerId=pickLimitUpPlayer(ranking);
+    const name=players.find(player=>player.id===event.playerId)?.name;
+    outcome=name ? `${name}取得 3 筆漲停加成。` : '';
+    event.status='done';
+  } else if (event.id==='event-half-totals') {
+    outcome='當日總榜減半。';
     event.status='done';
   } else {
     event.status='pending';
@@ -928,7 +969,7 @@ function openEvent() {
   if (event.status==='done') eventResultView(round);
   render(event.status==='done'?'#result-h':'#event-heading');
   const card=eventCards.find(item=>item.id===event.id);
-  announce(event.status==='done'?`${card.name}已生效，當日總榜減半。`:card.name);
+  announce(outcome?`${card.name}。${outcome}` : card.name);
 }
 function drawEventScore() {
   const round=unfinishedEvent();

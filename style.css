@@ -141,7 +141,8 @@ progress::-moz-progress-bar{background:var(--wine)}
 .rank,.points{font-family:var(--sans);font-variant-numeric:tabular-nums}
 .rank{font-size:12px;color:var(--muted)}
 .points{font-size:18px;font-weight:800;color:var(--wine)}
-.initial{display:grid;place-items:center;border-radius:50%;width:30px;height:30px;font-size:13px;font-weight:800}
+.initial{position:relative;display:grid;place-items:center;border-radius:50%;width:30px;height:30px;font-size:13px;font-weight:800}
+.initial-image{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .brick{background:#f0d9ce;color:#703528}.ochre{background:#f5e5ba;color:#624416}.olive{background:#e1e8d0;color:#36523e}.plum{background:#eedde6;color:#653e58}.slate{background:#e1e6ee;color:#394761}
 .score-label{overflow-wrap:anywhere;font-weight:650}
 .score-note{padding:12px 19px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px;background:var(--recess);border-radius:0 0 13px 13px}
@@ -243,6 +244,7 @@ progress::-moz-progress-bar{background:var(--wine)}
 .atlas-gold-release{background-size:100% 100%;background-position:center}
 .atlas-event-extra-score{background-image:url("art/event-extra-score.jpg")}
 .atlas-event-void-score{background-image:url("art/event-void-score.jpg")}
+.atlas-event-limit-up{background-image:url("art/event-limit-up.jpg")}
 .atlas-event-half-totals{background-image:url("art/event-half-totals.jpg")}
 .atlas-late-third{background-image:url("art/reversal-late-third.jpg")}
 .tarot-frame{--plate:#f4e7cd;--ornament:#844a32;--plate-ink:#483024;position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--ornament);border-radius:13px;padding:11px 11px 10px;background:var(--plate);color:var(--plate-ink)}
@@ -330,6 +332,26 @@ progress::-moz-progress-bar{background:var(--wine)}
   font-size:14px;
 }
 .event-notice p{margin-top:3px}
+.limit-up-progress,.limit-up-notice{
+  background:#f4e5bb;
+  color:#432f17;
+  border-top:1px solid #c6a15a;
+}
+.limit-up-notice{padding:8px 10px;margin:10px 0;font-size:14px;border-radius:6px}
+.limit-up-flame{
+  position:absolute;
+  inset-block-start:-4px;
+  inset-inline-end:-4px;
+  display:grid;
+  place-items:center;
+  width:18px;
+  height:18px;
+  border:2px solid var(--panel);
+  border-radius:50%;
+  background:#9d3725;
+  color:#fff5dd;
+}
+.limit-up-flame .icon{width:13px;height:13px}
 .event-thumbnail{padding:5px}
 .event-thumbnail::after{inset:2px}
 @keyframes gold-arrival{from{opacity:0;transform:translateY(15px) rotateY(-17deg) scale(.92)}to{opacity:1;transform:none}}

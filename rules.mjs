@@ -1,4 +1,4 @@
-import {isVoidedScore} from './events.mjs?v=gold-events-20';
+import {isVoidedScore, limitUpEventId, limitUpTurns, limitUpMultiplier} from './events.mjs?v=limit-up';
 
 export const players = [
   { id: 'duck', name: '南山鴨霸天王', color: 'brick' },
@@ -406,9 +406,34 @@ function applyDailyReversal(round, reversal, totals) {
   return awards;
 }
 
+export function limitUpLedger(rounds) {
+  const remaining = new Map();
+  const bonusesByRound = new Map();
+  for (const round of rounds) {
+    if (!round.saved || isVoidedScore(round)) continue;
+    const results = recordedResults(round);
+    if (!results.length) continue;
+    const bonuses = [];
+    for (const row of results) {
+      const left = remaining.get(row.id);
+      if (!left) continue;
+      remaining.set(row.id, left-1);
+      bonuses.push({id:row.id,name:row.name,before:row.final,after:rounded(row.final*limitUpMultiplier),remaining:left-1});
+    }
+    if (bonuses.length) bonusesByRound.set(round.id, bonuses);
+
+    const event = round.event;
+    if (event?.id===limitUpEventId && event.status==='done' && event.playerId) {
+      remaining.set(event.playerId, (remaining.get(event.playerId) ?? 0)+limitUpTurns);
+    }
+  }
+  return {remaining,bonusesByRound};
+}
+
 export function settleDay(rounds, date) {
   const bonusesByRound = new Map();
   const eventChangesByRound = new Map();
+  const limitUp = limitUpLedger(rounds);
   const totals = {};
   for (const round of rounds) {
     if (!round.saved || round.match.date!==date || isVoidedScore(round)) continue;
@@ -418,7 +443,8 @@ export function settleDay(rounds, date) {
       const player = players.find(item => item.id === result.id);
       if (!player) continue;
       totals[player.id] ??= {...player, total:0};
-      totals[player.id].total += result.final;
+      const boosted = limitUp.bonusesByRound.get(round.id)?.find(bonus=>bonus.id===player.id);
+      totals[player.id].total += boosted?.after ?? result.final;
     }
 
     const reversal = round.reversalSnapshot ?? reversals.find(card=>card.id===round.reversalId);
@@ -434,7 +460,7 @@ export function settleDay(rounds, date) {
       eventChangesByRound.set(round.id,changes);
     }
   }
-  return {totals:rankTotals(totals),bonusesByRound,eventChangesByRound};
+  return {totals:rankTotals(totals),bonusesByRound,eventChangesByRound,limitUp};
 }
 
 export const dailyTotals = (rounds,date) => settleDay(rounds,date).totals;

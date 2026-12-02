@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawEvent,isUnfinishedEvent,isVoidedScore} from '../events.mjs';
-import {fmtTotal,players,reversals,settleDay} from '../rules.mjs';
+import {drawEvent,isUnfinishedEvent,isVoidedScore,pickLimitUpPlayer,limitUpEventId} from '../events.mjs';
+import {fmtTotal,players,reversals,settleDay,limitUpLedger} from '../rules.mjs';
 
 const date = '2026-12-01';
 const ids = players.map(player=>player.id);
@@ -15,12 +15,13 @@ function totals(rounds) {
   return Object.fromEntries(settleDay(rounds,date).totals.map(({id,total})=>[id,total]));
 }
 
-test('金色事件固定 20%，三張等機率，計分牌耗盡後仍可抽折半',()=>{
+test('金色事件固定 20%，四張等機率，計分牌耗盡後仍可抽折半和漲停',()=>{
   assert.equal(drawEvent(true,fixedRandom(0.20)),null);
-  for (const [value,id] of [[0,'event-extra-score'],[0.45,'event-void-score'],[0.85,'event-half-totals']]) {
+  for (const [value,id] of [[0,'event-extra-score'],[0.45,'event-void-score'],[0.5,'event-half-totals'],[0.75,limitUpEventId]]) {
     assert.deepEqual(drawEvent(true,fixedRandom(0.1999,value)),seal(id));
   }
   assert.deepEqual(drawEvent(false,fixedRandom(0.1999,0)),half('sealed'));
+  assert.deepEqual(drawEvent(false,fixedRandom(0.1999,0.5)),seal(limitUpEventId));
   assert.equal(drawEvent(false,fixedRandom(0.20)),null);
 });
 
@@ -72,4 +73,61 @@ test('作廢暫時排除原筆與反轉，補回後只納入替換後的分數',
   const replaced={...draft,reversalId:null,results:record('replacement',[1,2,3,4]).results,event:{...draft.event,status:'done'}};
   assert.equal(isUnfinishedEvent(replaced),false);
   assert.deepEqual(totals([first,replaced]),{duck:5,trade:5,protein:5,bun:5});
+});
+
+const limitUp = (playerId,status='done')=>({...seal(limitUpEventId,status),playerId});
+
+test('漲停只從總榜最後一名抽選，並列的每一人都有機會',()=>{
+  const ranking=[{id:'duck',total:5},{id:'bun',total:2},{id:'granny',total:2}];
+  assert.equal(pickLimitUpPlayer(ranking,fixedRandom(0.49)),'bun');
+  assert.equal(pickLimitUpPlayer(ranking,fixedRandom(0.5)),'granny');
+  assert.equal(pickLimitUpPlayer(ranking.slice(0,2),()=>assert.fail('單獨墊底不必抽選')),'bun');
+  assert.equal(pickLimitUpPlayer([]),null);
+});
+
+test('漲停只加成鎖定玩家後續三筆，可同局加算或跨日，缺席保留額度',()=>{
+  const sealed=record('opening',[5,4,3,2,1],{event:limitUp('granny','sealed')});
+  const award={...sealed,event:limitUp('granny')};
+  const absent=record('absent',[4,3,2,1]);
+  const one=record('one',[5,4,3,2,4],{matchId:award.id});
+  const two=record('two',[5,4,3,2,2],{matchId:award.id});
+  const tomorrow='2026-12-02';
+  const three=record('three',[5,4,3,2,3],{match:{date:tomorrow}});
+  const four=record('four',[5,4,3,2,6],{match:{date:tomorrow}});
+  assert.equal(limitUpLedger([sealed,one]).bonusesByRound.size,0);
+  assert.equal(limitUpLedger([award,absent]).remaining.get('granny'),3);
+  const rounds=[award,absent,one,two,three,four];
+  const replay=settleDay(JSON.parse(JSON.stringify(rounds)),tomorrow);
+  assert.deepEqual([...replay.limitUp.bonusesByRound].map(([key,[item]])=>[key,item.before,item.after,item.remaining]),
+    [['one',4,6,2],['two',2,3,1],['three',3,4.5,0]]);
+  assert.equal(replay.totals.find(row=>row.id==='granny').total,10.5);
+  assert.equal(totals(rounds).granny,10);
+});
+
+test('作廢暫時保留漲停額度，補回原筆後按反轉後分數重算，仍只用一筆',()=>{
+  const award=record('award',[5,4,3,2,1],{event:limitUp('granny')});
+  const draft=record('draft',[5,4,3,2,1],{event:seal('event-void-score','pending')});
+  const replaced=record('draft',[10,8,6,4,2],{event:seal('event-void-score','done')});
+  assert.equal(limitUpLedger([award,draft]).remaining.get('granny'),3);
+  assert.equal(totals([award,draft]).granny,1);
+  const restored=settleDay([award,replaced],date);
+  assert.equal(restored.limitUp.remaining.get('granny'),2);
+  assert.equal(restored.limitUp.bonusesByRound.get('draft')[0].after,3);
+  assert.equal(restored.totals.find(row=>row.id==='granny').total,4);
+});
+
+test('漲停先加當局分數，總榜反轉與校正回歸按加成後的總榜計算',()=>{
+  const award=record('award',[10,5,4,3,1],{event:limitUp('granny')});
+  const next=record('next',[3,2,3,1,4],{reversalId:'late-third',event:half('done')});
+  const result=settleDay([award,next],date);
+  assert.deepEqual(result.bonusesByRound.get('next').map(({id,bonus})=>[id,bonus]),[['trade',2/3],['protein',2/3],['granny',2/3]]);
+  assert.equal(result.totals.find(row=>row.id==='granny').total,3.83333334);
+});
+
+test('同一人再抽中漲停，多三筆額度，每筆只乘一次 1.5',()=>{
+  const award=record('award',[5,4,3,2,1],{event:limitUp('granny')});
+  const second=record('second',[5,4,3,2,2],{event:limitUp('granny')});
+  const ledger=limitUpLedger([award,second]);
+  assert.equal(ledger.remaining.get('granny'),5);
+  assert.equal(ledger.bonusesByRound.get('second')[0].after,3);
 });

@@ -44,7 +44,7 @@ export const tarotArtwork = Object.fromEntries(atlases.flatMap((rows, sheet) =>
 ));
 
 export function tarotArt(id, className = '') {
-  if (['event-extra-score','event-void-score','event-half-totals','late-third'].includes(id)) {
+  if (['event-extra-score','event-void-score','event-half-totals','event-limit-up','late-third'].includes(id)) {
     return `<span class="tarot-art atlas-gold-release atlas-${id} ${className}" aria-hidden="true"></span>`;
   }
   if (id === 'survival') return `<span class="tarot-art atlas-survival ${className}" aria-hidden="true"></span>`;

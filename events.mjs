@@ -1,4 +1,7 @@
 export const eventChance = 0.2;
+export const limitUpEventId = 'event-limit-up';
+export const limitUpTurns = 3;
+export const limitUpMultiplier = 1.5;
 
 export const eventCards = [
   {
@@ -21,14 +24,28 @@ export const eventCards = [
     description: '當日總榜所有人的目前總分減半，包含本局沒上場但當日已入榜的人。',
     punch: '今天的努力都算數，先算一半。',
     pointsNote: '保留折半後的小數。之後新入帳的分數照原值加入。'
+  },
+  {
+    id: limitUpEventId,
+    name: '連三天漲停',
+    description: '鎖定當日總榜最後一名。接下來三筆有他參與的新計分，當局分數各加 50%。',
+    punch: '今天跌到谷底，接下來三筆直接鎖漲停。',
+    pointsNote: '同場加算與加賽各算一筆，可跨日使用。並列墊底隨機選一人。再抽中同一人就多三筆，每筆加成仍為 50%。'
   }
 ];
 
 export function drawEvent(hasRemainingCards, random = Math.random) {
   if (random() >= eventChance) return null;
-  const pool = hasRemainingCards ? eventCards : eventCards.filter(card=>card.id==='event-half-totals');
+  const pool = hasRemainingCards ? eventCards : eventCards.filter(card=>card.id==='event-half-totals'||card.id===limitUpEventId);
   return {id:pool[Math.floor(random()*pool.length)].id, status:'sealed'};
 }
 
 export const isVoidedScore = round => round.event?.id==='event-void-score' && round.event.status==='pending';
 export const isUnfinishedEvent = round => round.saved && ['sealed','pending'].includes(round.event?.status);
+
+export function pickLimitUpPlayer(ranking, random = Math.random) {
+  const last = ranking.at(-1);
+  if (!last) return null;
+  const tied = ranking.filter(player=>player.total===last.total);
+  return tied.length === 1 ? last.id : tied[Math.floor(random()*tied.length)].id;
+}
