@@ -1,13 +1,19 @@
 @font-face {
-  font-family: "Noto Serif TC";
-  src: url("vendor/noto-serif-tc.woff2") format("woff2");
-  font-weight: 400 900;
+  font-family: "Bakudai";
+  src: url("vendor/bakudai-site-regular.woff2") format("woff2");
+  font-weight: 400;
   font-display: swap;
 }
 @font-face {
-  font-family: "Noto Sans TC";
-  src: url("vendor/noto-sans-tc.woff2") format("woff2");
-  font-weight: 400 900;
+  font-family: "Bakudai";
+  src: url("vendor/bakudai-site-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bakudai Extended";
+  src: url("vendor/bakudai-extended.woff2") format("woff2");
+  font-weight: 400;
   font-display: swap;
 }
 @font-face {
@@ -35,9 +41,8 @@
   --recess: #f4e6cc;
   --emblem: #ecd5b4;
   --radius: 14px;
-  --sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
-  --card-title: "Iansui", "Kaiti TC", "DFKai-SB", var(--serif);
+  --site-font: "Bakudai", "Bakudai Extended", "Kaiti TC", "DFKai-SB", serif;
+  --card-back-font: "Iansui", var(--site-font);
   --display-weight: 780;
   --heading-weight: 720;
 }
@@ -52,7 +57,7 @@ body {
     radial-gradient(ellipse at 92% 42%, #f5e1b6aa, transparent 60%),
     radial-gradient(ellipse at 55% 10%, #ffefd5 4%, #ecdbba 61%, #dbc097 100%),
     var(--paper);
-  font: 16px/1.55 var(--sans);
+  font: 16px/1.55 var(--site-font);
   color: var(--ink);
 }
 img{display:block;max-width:100%}
@@ -68,7 +73,7 @@ input,select{accent-color:var(--wine);caret-color:var(--wine)}
 .top{border-bottom:1px solid var(--line);background:var(--panel)}
 .top-inner{display:flex;align-items:center;justify-content:space-between;gap:25px;min-height:70px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;white-space:nowrap}
-.brand,.panel-head h2,.panel-head h3,#score-heading,#match-stats-title{font-family:var(--serif);font-weight:var(--heading-weight)}
+.brand,.panel-head h2,.panel-head h3,#score-heading,#match-stats-title{font-weight:var(--heading-weight)}
 .top nav{display:flex;align-items:center;gap:30px;margin-right:auto;margin-left:33px}
 .top nav a{display:flex;align-items:center;color:var(--muted);font-size:14px;font-weight:700;min-height:70px;text-decoration:none;position:relative}
 .top nav a:hover,.top nav a[aria-current]{color:var(--wine)}
@@ -76,7 +81,7 @@ input,select{accent-color:var(--wine);caret-color:var(--wine)}
 .local{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);white-space:nowrap}
 .local i{height:7px;width:7px;border-radius:50%;background:#587b5c}
 .hero{display:flex;align-items:end;justify-content:space-between;gap:22px;padding:34px 0 26px}
-.hero h1{font-family:var(--serif);font-size:3.25rem;letter-spacing:-.025em;line-height:1.15;font-weight:var(--display-weight)}
+.hero h1{font-size:3.25rem;letter-spacing:-.025em;line-height:1.15;font-weight:var(--display-weight)}
 .hero p{margin-top:10px;color:var(--muted)}
 .hero-meta{font-size:14px;color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .hero-meta strong{display:block;font-size:18px;color:var(--ink)}
@@ -120,7 +125,7 @@ progress::-webkit-progress-bar{background:var(--cream)}
 progress::-webkit-progress-value{background:var(--wine)}
 progress::-moz-progress-bar{background:var(--wine)}
 .draw-panel{padding:22px;min-height:225px;display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:19px;align-items:center;background:radial-gradient(ellipse at 85% 8%, #8a4940, #562525 72%);color:#fff4df;border-color:transparent;position:relative;overflow:hidden}
-.draw-panel h2{font-family:var(--serif);font-size:2rem;line-height:1.25;font-weight:var(--display-weight);letter-spacing:-.025em}
+.draw-panel h2{font-size:2rem;line-height:1.25;font-weight:var(--display-weight);letter-spacing:-.025em}
 .draw-panel p{font-size:14px;color:#f0d9c6;line-height:1.6;margin-top:7px}
 .draw-panel .btn{color:var(--wine-dark);background:#f8dec3}
 .draw-panel .btn:hover:not(:disabled){background:#fff2db}
@@ -134,7 +139,7 @@ progress::-moz-progress-bar{background:var(--wine)}
 .flip-in{animation:reveal .32s cubic-bezier(.17,.8,.23,1) both}
 .score-head{padding:19px 20px 15px;border-bottom:1px solid var(--line)}
 .score-head .panel-head{margin:0}
-.score-date{font-family:var(--sans);font-size:12px;color:var(--muted);padding-top:5px;white-space:nowrap}
+.score-date{font-size:12px;color:var(--muted);padding-top:5px;white-space:nowrap}
 .score-list{list-style:none;margin:0;padding:0 19px}
 .score-list li{display:grid;grid-template-columns:22px 30px minmax(0,1fr) auto;align-items:center;gap:9px;border-bottom:1px solid var(--line);min-height:55px;font-size:14px}
 .score-list li:last-child{border-bottom:0}
@@ -147,7 +152,7 @@ progress::-moz-progress-bar{background:var(--wine)}
 .rank-change-icon .icon{width:13px;height:13px;stroke-width:2}
 [data-rank-change="down"] .rank-change-icon .icon{transform:rotate(180deg)}
 @keyframes rank-highlight{0%,22%{background-color:var(--rank-flash)}100%{background-color:var(--panel)}}
-.rank,.points{font-family:var(--sans);font-variant-numeric:tabular-nums}
+.rank,.points{font-variant-numeric:tabular-nums}
 .rank{font-size:12px;color:var(--muted)}
 .points{font-size:18px;font-weight:800;color:var(--wine)}
 .initial{position:relative;display:grid;place-items:center;border-radius:50%;width:30px;height:30px;font-size:13px;font-weight:800}
@@ -266,7 +271,7 @@ progress::-moz-progress-bar{background:var(--wine)}
 .tarot-reversal{--plate:#543365;--ornament:#be9acb;--plate-ink:#fff3ff;--back-label:#eed0ff}
 .tarot-event{--plate:linear-gradient(135deg,#473015,#624518 48%,#493216 52%,#392511);--ornament:#e3c37e;--plate-ink:#fff0ce;--back-label:#f3d79c}
 .tarot-caption{display:grid;place-items:center;padding:8px 2px 4px;text-align:center;min-height:56px}
-.tarot-caption h2,.deck-back-title,.result-intro-copy h2{font-family:var(--card-title);font-weight:400;letter-spacing:.045em;overflow-wrap:anywhere}
+.tarot-caption h2,.deck-back-title,.result-intro-copy h2{font-weight:400;letter-spacing:.045em;overflow-wrap:anywhere}
 .tarot-caption h2{font-size:1.45rem;line-height:1.26;text-wrap:balance}
 .tarot-entry{min-width:0}
 .deck-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:24px 16px}
@@ -289,7 +294,7 @@ progress::-moz-progress-bar{background:var(--wine)}
   background:radial-gradient(ellipse at 52% 70%,#51331e,#302319 70%);
   color:#fff0ce;
 }
-.event-stage h2{font:400 clamp(1.65rem,5vw,2.35rem)/1.2 var(--card-title)}
+.event-stage h2{font:400 clamp(1.65rem,5vw,2.35rem)/1.2 var(--site-font)}
 .event-stage p{margin:8px 0;color:#f5dfba}
 .event-punch{font-weight:750}
 .event-open{grid-template-columns:clamp(85px,19vw,144px) minmax(0,1fr);justify-items:stretch;align-items:center}
@@ -327,7 +332,7 @@ progress::-moz-progress-bar{background:var(--wine)}
   place-content:center;
   justify-items:center;
   gap:14px;
-  font:400 1.18rem var(--card-title);
+  font:400 1.18rem var(--card-back-font);
   box-shadow:0 12px 23px #180f098c,inset 0 0 22px #f3d58236;
 }
 .gold-open-face{
@@ -343,7 +348,7 @@ progress::-moz-progress-bar{background:var(--wine)}
 .gold-open-title{
   max-width:100%;
   padding-inline:2px;
-  font:400 clamp(.86rem,3.6vw,1.06rem)/1.22 var(--card-title);
+  font:400 clamp(.86rem,3.6vw,1.06rem)/1.22 var(--site-font);
   overflow-wrap:anywhere;
   text-align:center;
   text-wrap:balance;
@@ -493,7 +498,7 @@ progress::-moz-progress-bar{background:var(--wine)}
 .deck-faces{display:grid;height:100%;transform-style:preserve-3d;transition:transform .34s cubic-bezier(.23,.81,.26,1)}
 .deck-faces > .tarot-frame{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .deck-flipper.is-flipped .deck-faces{transform:rotateY(180deg)}
-.deck-back{display:grid;align-content:center;gap:7px;padding:20px 16px;transform:rotateY(180deg)}
+.deck-back{display:grid;align-content:center;gap:7px;padding:20px 16px;transform:rotateY(180deg);font-family:var(--card-back-font)}
 .deck-back-title{font-size:1.35rem;line-height:1.24}
 .deck-back-punch{margin-bottom:3px;color:var(--back-label);font-size:14px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
 .deck-back-label{font-size:12px;color:var(--back-label);font-weight:750}
