@@ -599,6 +599,9 @@ const illustratedDeckFaces = {
   star: { titlePath: 'M 76 506 Q 249 461 425 506' },
   reverse: { titlePath: 'M 70 514 Q 248 465 429 514' },
   'event-water-ghost': { titlePath: 'M 76 511 Q 250 466 426 511', copyBreakAfter: '我都沉底了，' },
+  destiny: { titlePath: 'M 65 548 Q 243 511 425 548', copyBreakAfter: '死神的幸運數字是 3，' },
+  'last-hit-share': { titlePath: 'M 65 516 Q 250 451 435 516', copyBreakAfter: '按你打的傷害，' },
+  'team-double': { titlePath: 'M 60 509 Q 250 446 440 509', copyBreakAfter: '全隊都抽中雙倍券，', imageWidth: 675 },
 };
 
 function tarotEntry(item, category) {
@@ -624,7 +627,7 @@ function tarotEntry(item, category) {
     : esc(punch);
   const front = face ? `
           <div class="carved-face carved-face-illustrated">
-            <img class="carved-scene" src="art/card-frames/illustrated/${esc(item.id)}.png" width="563" height="900" alt="" loading="lazy" decoding="async">
+            <img class="carved-scene" src="art/card-frames/illustrated/${esc(item.id)}.png" width="${face.imageWidth ?? 563}" height="900" alt="" loading="lazy" decoding="async">
             <div class="tarot-caption carved-ribbon-title">
               <h2 class="sr-only">${name}</h2>
               <svg viewBox="0 0 500 800" aria-hidden="true" focusable="false">

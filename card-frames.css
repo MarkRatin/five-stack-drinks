@@ -156,6 +156,19 @@
 }
 [data-card-id="star"] .carved-face-illustrated { --illustrated-copy-inset: 71% 14% 10%; }
 [data-card-id="reverse"] .carved-face-illustrated { --illustrated-copy-inset: 71.8% 14% 10%; }
+[data-card-id="destiny"] .carved-face-illustrated { --illustrated-copy-inset: 74% 12% 7% 8%; }
+[data-card-id="destiny"] .carved-face-illustrated .carved-copy {
+  padding-inline: 0;
+  text-wrap: normal;
+}
+[data-card-id="last-hit-share"] .carved-face-illustrated { --illustrated-copy-inset: 71% 14% 11.5%; }
+[data-card-id="team-double"] .carved-face-illustrated { --illustrated-copy-inset: 69% 14% 14%; }
+[data-card-id="team-double"] .carved-scene {
+  inset: 3.3% auto auto -6%;
+  width: auto;
+  max-width: none;
+  height: 93.3%;
+}
 [data-card-id="event-water-ghost"] .carved-face-illustrated {
   --illustrated-title-font: "GuanGe Kai Ghost", "GuanGe Kai", var(--card-title);
   --illustrated-copy-inset: 68.6% 17% 15%;
