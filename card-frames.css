@@ -1,3 +1,23 @@
+@font-face {
+  font-family: "GuanGe Kai";
+  src: url("vendor/guange-kai-sample-titles.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "GuanGe Kai Ghost";
+  src: url("vendor/guange-kai-b-ghost.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+9B3C;
+}
+@font-face {
+  font-family: "Bakudai";
+  src: url("vendor/bakudai-samples-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 .deck-grid .deck-front {
   display: grid;
   align-items: center;
@@ -97,6 +117,52 @@
   text-align: center;
   text-wrap: pretty;
   color: #352219;
+}
+
+.carved-face-illustrated {
+  aspect-ratio: 722 / 1154;
+  filter: drop-shadow(0 8px 8px #13090473);
+  --illustrated-title-font: "GuanGe Kai", var(--card-title);
+}
+.carved-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.carved-face .carved-ribbon-title {
+  inset: 0;
+  display: block;
+  padding: 0;
+  pointer-events: none;
+}
+.carved-ribbon-title svg { display: block; width: 100%; height: 100%; }
+.carved-ribbon-title text {
+  fill: #301a0d;
+  font-family: var(--illustrated-title-font);
+  font-weight: 400;
+  font-size: 48px;
+  letter-spacing: 2px;
+}
+.carved-face-illustrated .carved-copy {
+  inset: var(--illustrated-copy-inset);
+  padding-inline: 2%;
+  color: #342014;
+  font-family: "Bakudai", var(--card-title);
+  font-weight: 700;
+  font-size: clamp(10px, 6cqi, 18px);
+  line-height: 1.38;
+  text-wrap: balance;
+}
+[data-card-id="star"] .carved-face-illustrated { --illustrated-copy-inset: 71% 14% 10%; }
+[data-card-id="reverse"] .carved-face-illustrated { --illustrated-copy-inset: 71.8% 14% 10%; }
+[data-card-id="event-water-ghost"] .carved-face-illustrated {
+  --illustrated-title-font: "GuanGe Kai Ghost", "GuanGe Kai", var(--card-title);
+  --illustrated-copy-inset: 68.6% 17% 15%;
+}
+[data-card-id="event-water-ghost"] .carved-face-illustrated .carved-copy {
+  padding-inline: 0;
+  text-wrap: normal;
 }
 
 .deck-grid .deck-back {
@@ -200,6 +266,7 @@
   width: 8%;
   opacity: .92;
 }
+.deck-front[data-card-id="event-water-ghost"] .carved-face-illustrated::before { content: none; }
 .deck-front.tarot-event .carved-face::after {
   bottom: 6%;
   left: 8%;

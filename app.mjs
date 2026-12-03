@@ -595,6 +595,12 @@ function historyDetail(round) {
     ${additionalScores.history?additionalScorePanel(additionalScores.history):card?resultPanel(displayRound,card,round.match,results,actions,isReroll):`<section class="panel pad">${panelHead('計分結果','這場紀錄的計分卡已無法讀取。')}${actions}</section>`}
     </div><aside class="stack">${scorePanel(historyDate,Boolean(round.match.example),{heading:'當日總積分',allowTieBreak:false})}${matchStatsPanel(round.match,historyStatsGroup,true)}</aside></div>`;
 }
+const illustratedDeckFaces = {
+  star: { titlePath: 'M 76 506 Q 249 461 425 506' },
+  reverse: { titlePath: 'M 70 514 Q 248 465 429 514' },
+  'event-water-ghost': { titlePath: 'M 76 511 Q 250 466 426 511', copyBreakAfter: '我都沉底了，' },
+};
+
 function tarotEntry(item, category) {
   const type=category==='event'?'事件卡':categoryNames[category] ?? '反轉卡';
   const name=esc(item.name);
@@ -609,10 +615,25 @@ function tarotEntry(item, category) {
   const points = item.pointsNote ?? (item.dailyBonuses
     ? '總榜並列者平分所占名次的加分或扣分。'
     : `${rankOrder}五人局 ${fivePlayerPoints} 分。${fourPlayerPoints?`四人局 ${fourPlayerPoints} 分。`:''}並列者平分所占名次的分數。`);
-  return `<article class="tarot-entry" aria-label="${esc(type)}">
-    <div class="deck-flipper">
-      <div class="deck-faces">
-        <div class="tarot-frame tarot-${esc(category)} deck-front" aria-hidden="false" data-card-id="${esc(item.id)}"${[...item.name].length>7?' data-long-name':''}>
+  const face = illustratedDeckFaces[item.id];
+  const titlePathId = `card-title-path-${esc(item.id)}`;
+  const punch = item.punch ?? '';
+  const firstLine = face?.copyBreakAfter;
+  const copy = firstLine && punch.startsWith(firstLine)
+    ? `${esc(firstLine)}<br>${esc(punch.slice(firstLine.length))}`
+    : esc(punch);
+  const front = face ? `
+          <div class="carved-face carved-face-illustrated">
+            <img class="carved-scene" src="art/card-frames/illustrated/${esc(item.id)}.png" width="563" height="900" alt="" loading="lazy" decoding="async">
+            <div class="tarot-caption carved-ribbon-title">
+              <h2 class="sr-only">${name}</h2>
+              <svg viewBox="0 0 500 800" aria-hidden="true" focusable="false">
+                <defs><path id="${titlePathId}" d="${esc(face.titlePath)}"/></defs>
+                <text text-anchor="middle"><textPath href="#${titlePathId}" startOffset="50%">${name}</textPath></text>
+              </svg>
+            </div>
+            <p class="carved-copy"><span>${copy}</span></p>
+          </div>` : `
           <div class="carved-face">
             <div class="carved-frame" aria-hidden="true">
               <span class="carved-crest"></span>
@@ -622,8 +643,12 @@ function tarotEntry(item, category) {
             </div>
             <div class="carved-illustration" aria-hidden="true">${tarotArt(item.id)}</div>
             <div class="tarot-caption"><h2>${name}</h2></div>
-            <p class="carved-copy">${esc(item.punch)}</p>
-          </div>
+            <p class="carved-copy">${esc(punch)}</p>
+          </div>`;
+  return `<article class="tarot-entry" aria-label="${esc(type)}">
+    <div class="deck-flipper">
+      <div class="deck-faces">
+        <div class="tarot-frame tarot-${esc(category)} deck-front" aria-hidden="false" data-card-id="${esc(item.id)}"${[...item.name].length>7?' data-long-name':''}>${front}
         </div>
         <div class="tarot-frame deck-back tarot-${esc(category)}" id="${backId}" aria-hidden="true">
           <strong class="deck-back-title">${name}</strong>
