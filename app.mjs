@@ -596,13 +596,23 @@ function historyDetail(round) {
     </div><aside class="stack">${scorePanel(historyDate,Boolean(round.match.example),{heading:'當日總積分',allowTieBreak:false})}${matchStatsPanel(round.match,historyStatsGroup,true)}</aside></div>`;
 }
 const illustratedDeckFaces = {
-  star: { titlePath: 'M 76 506 Q 249 461 425 506' },
-  reverse: { titlePath: 'M 70 514 Q 248 465 429 514' },
-  'event-water-ghost': { titlePath: 'M 76 511 Q 250 466 426 511', copyBreakAfter: '我都沉底了，' },
-  destiny: { titlePath: 'M 65 548 Q 243 511 425 548', copyBreakAfter: '死神的幸運數字是 3，' },
-  'last-hit-share': { titlePath: 'M 65 516 Q 250 451 435 516', copyBreakAfter: '按你打的傷害，' },
-  'team-double': { titlePath: 'M 60 509 Q 250 446 440 509', copyBreakAfter: '全隊都抽中雙倍券，', imageWidth: 675 },
+  star: { frameBounds: [26, 77, 540, 862], ornamentTop: 7, titlePath: 'M 76 506 Q 249 461 425 506' },
+  reverse: { frameBounds: [27, 71, 522, 868], ornamentTop: 2, titlePath: 'M 70 514 Q 248 465 429 514' },
+  'event-water-ghost': { frameBounds: [36, 103, 530, 845], ornamentTop: 9, titlePath: 'M 76 511 Q 250 466 426 511', copyBreakAfter: '我都沉底了，' },
+  destiny: { frameBounds: [20, 135, 521, 891], ornamentTop: 20, titlePath: 'M 65 548 Q 243 511 425 548', copyBreakAfter: '死神的幸運數字是 3，' },
+  'last-hit-share': { frameBounds: [22, 76, 546, 869], ornamentTop: 7, titlePath: 'M 65 516 Q 250 451 435 516', copyBreakAfter: '按你打的傷害，' },
+  'team-double': { frameBounds: [40, 25, 635, 887], ornamentTop: 0, titlePath: 'M 81 517 Q 250 450 420 517', copyBreakAfter: '全隊都抽中雙倍券，', imageWidth: 675 },
+  doctor: { frameBounds: [46, 121, 514, 828], ornamentTop: 48, titlePath: 'M 65 510 Q 250 460 435 510', copyBreakAfter: '打一場，' },
+  'imperial-nine-five': { frameBounds: [56, 162, 507, 826], ornamentTop: 42, titlePath: 'M 65 522 Q 250 483 435 522', copyBreakAfter: '戰績上這麼多九跟五，' },
+  'event-limit-up': { frameBounds: [66, 117, 500, 826], ornamentTop: 47, titlePath: 'M 65 515 Q 250 452 435 515', copyBreakAfter: '今天跌到谷底，' },
 };
+
+function illustratedFrameStyle(face, imageWidth) {
+  // Measure the four structural rails in source pixels. Ornaments may extend past them.
+  const [left, top, right, bottom] = face.frameBounds;
+  const bodyHeight = bottom - top;
+  return `--art-x:${left / imageWidth};--art-y:${top / 900};--art-w:${(right - left) / imageWidth};--art-h:${bodyHeight / 900};--ornament-overhang:${(top - face.ornamentTop) / bodyHeight * 100}%;`;
+}
 
 function tarotEntry(item, category) {
   const type=category==='event'?'事件卡':categoryNames[category] ?? '反轉卡';
@@ -619,25 +629,23 @@ function tarotEntry(item, category) {
     ? '總榜並列者平分所占名次的加分或扣分。'
     : `${rankOrder}五人局 ${fivePlayerPoints} 分。${fourPlayerPoints?`四人局 ${fourPlayerPoints} 分。`:''}並列者平分所占名次的分數。`);
   const face = illustratedDeckFaces[item.id];
+  const imageWidth = face?.imageWidth ?? 563;
   const titlePathId = `card-title-path-${esc(item.id)}`;
   const punch = item.punch ?? '';
   const firstLine = face?.copyBreakAfter;
   const copy = firstLine && punch.startsWith(firstLine)
     ? `${esc(firstLine)}<br>${esc(punch.slice(firstLine.length))}`
     : esc(punch);
-  const front = face ? `
-          <div class="carved-face carved-face-illustrated">
-            <img class="carved-scene" src="art/card-frames/illustrated/${esc(item.id)}.png" width="${face.imageWidth ?? 563}" height="900" alt="" loading="lazy" decoding="async">
+  const artwork = face ? `
+            <img class="carved-scene" src="art/card-frames/illustrated/${esc(item.id)}.png" width="${imageWidth}" height="900" alt="" loading="lazy" decoding="async">
             <div class="tarot-caption carved-ribbon-title">
               <h2 class="sr-only">${name}</h2>
-              <svg viewBox="0 0 500 800" aria-hidden="true" focusable="false">
+              <svg viewBox="0 0 500 800" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                 <defs><path id="${titlePathId}" d="${esc(face.titlePath)}"/></defs>
                 <text text-anchor="middle"><textPath href="#${titlePathId}" startOffset="50%">${name}</textPath></text>
               </svg>
             </div>
-            <p class="carved-copy"><span>${copy}</span></p>
-          </div>` : `
-          <div class="carved-face">
+            <p class="carved-copy"><span>${copy}</span></p>` : `
             <div class="carved-frame" aria-hidden="true">
               <span class="carved-crest"></span>
               <span class="carved-window"></span>
@@ -646,12 +654,15 @@ function tarotEntry(item, category) {
             </div>
             <div class="carved-illustration" aria-hidden="true">${tarotArt(item.id)}</div>
             <div class="tarot-caption"><h2>${name}</h2></div>
-            <p class="carved-copy">${esc(punch)}</p>
-          </div>`;
+            <p class="carved-copy">${esc(punch)}</p>`;
+  const faceStyle = face ? ` style="${illustratedFrameStyle(face, imageWidth)}"` : '';
   return `<article class="tarot-entry" aria-label="${esc(type)}">
     <div class="deck-flipper">
       <div class="deck-faces">
-        <div class="tarot-frame tarot-${esc(category)} deck-front" aria-hidden="false" data-card-id="${esc(item.id)}"${[...item.name].length>7?' data-long-name':''}>${front}
+        <div class="tarot-frame tarot-${esc(category)} deck-front" aria-hidden="false" data-card-id="${esc(item.id)}"${[...item.name].length>7?' data-long-name':''}>
+          <div class="carved-face${face ? ' carved-face-illustrated' : ''}"${faceStyle}>
+            <div class="carved-artwork">${artwork}</div>
+          </div>
         </div>
         <div class="tarot-frame deck-back tarot-${esc(category)}" id="${backId}" aria-hidden="true">
           <strong class="deck-back-title">${name}</strong>

@@ -1,8 +1,16 @@
+.deck-grid {
+  --deck-body-ratio: calc(13 / 20);
+  --deck-edge: .04;
+  --deck-edge-space: calc(100% * var(--deck-edge));
+  overflow-x: clip;
+  overflow-clip-margin: 8px;
+}
+.deck-grid .deck-flipper { container-type: inline-size; }
 .deck-grid .deck-front {
   display: grid;
-  align-items: center;
+  align-items: end;
   min-width: 0;
-  padding: 0;
+  padding: 0 var(--deck-edge-space);
   border: 0;
   background: transparent;
   overflow: visible;
@@ -11,15 +19,24 @@
 .deck-grid .deck-front::after { content: none; }
 .carved-face {
   position: relative;
-  aspect-ratio: 5 / 8;
+  aspect-ratio: var(--deck-body-ratio);
   width: 100%;
   isolation: isolate;
+  font-family: var(--brush-font);
   --crest-stop: .145;
   --window-break: var(--window-stop, .51);
   --plaque-break: var(--plaque-stop, .627);
   --source-window-height: calc(var(--window-break) - var(--crest-stop));
   --source-plaque-height: calc(var(--plaque-break) - var(--window-break));
   filter: drop-shadow(0 4px 5px #24140755);
+}
+/* Map the artwork, including its text overlays, from its own frame rails to the shared card body. */
+.carved-artwork {
+  position: absolute;
+  inset-inline-start: calc(-100% * var(--art-x) / var(--art-w));
+  inset-block-start: calc(-100% * var(--art-y) / var(--art-h));
+  width: calc(100% / var(--art-w));
+  height: calc(100% / var(--art-h));
 }
 /* Rescale the illustration band separately from the crest, title plaque and base. */
 .carved-frame {
@@ -99,7 +116,7 @@
 }
 
 .carved-face-illustrated {
-  aspect-ratio: 722 / 1154;
+  margin-block-start: calc(var(--ornament-overhang) / var(--deck-body-ratio));
   filter: none;
 }
 .carved-scene {
@@ -140,13 +157,16 @@
   text-wrap: normal;
 }
 [data-card-id="last-hit-share"] .carved-face-illustrated { --illustrated-copy-inset: 71% 14% 11.5%; }
-[data-card-id="team-double"] .carved-face-illustrated { --illustrated-copy-inset: 69% 14% 14%; }
-[data-card-id="team-double"] .carved-scene {
-  inset: 3.3% auto auto -6%;
-  width: auto;
-  max-width: none;
-  height: 93.3%;
+[data-card-id="doctor"] .carved-face-illustrated { --illustrated-copy-inset: 67% 16% 13%; }
+[data-card-id="imperial-nine-five"] .carved-face-illustrated { --illustrated-copy-inset: 67% 16.5% 16%; }
+[data-card-id="event-limit-up"] .carved-face-illustrated { --illustrated-copy-inset: 66.5% 17% 16.5%; }
+[data-card-id="imperial-nine-five"] .carved-face-illustrated .carved-copy,
+[data-card-id="event-limit-up"] .carved-face-illustrated .carved-copy {
+  padding-inline: 0;
+  font-size: clamp(10px, 5.25cqi, 18px);
 }
+[data-card-id="event-limit-up"] .carved-ribbon-title text { font-size: 44px; }
+[data-card-id="team-double"] .carved-face-illustrated { --illustrated-copy-inset: 70.4% 17.7% 11.4%; }
 [data-card-id="event-water-ghost"] .carved-face-illustrated {
   --illustrated-copy-inset: 68.6% 17% 15%;
 }
@@ -157,6 +177,9 @@
 
 .deck-grid .deck-back {
   container-type: inline-size;
+  min-height: calc(100cqi * (1 - 2 * var(--deck-edge)) / var(--deck-body-ratio));
+  align-self: end;
+  margin-inline: var(--deck-edge-space);
   background: var(--back);
   color: #fff5e3;
   --back-label: var(--back-trim);
@@ -172,15 +195,23 @@
 }
 .deck-grid .deck-back-title { font-size: clamp(16px, 9.6cqi, 25px); }
 .deck-grid .deck-back-rule,
-.deck-grid .deck-back-punch { font-size: clamp(12px, 5.7cqi, 15px); }
+.deck-grid .deck-back-punch { font-size: clamp(.8125rem, 6.25cqi, 1rem); line-height: 1.55; }
 
 .deck-grid .tarot-skill {
   --card-frame: url('art/card-frames/skill.png');
+  --art-x: .026;
+  --art-y: .012;
+  --art-w: .947;
+  --art-h: .975;
   --back: #51282a;
   --back-trim: #f1b08e;
 }
 .deck-grid .tarot-fun {
   --card-frame: url('art/card-frames/fun.png');
+  --art-x: .035;
+  --art-y: .018;
+  --art-w: .929;
+  --art-h: .967;
   --window-stop: .523;
   --plaque-stop: .635;
   --picture: 15.5% 17% 40%;
@@ -191,6 +222,10 @@
 }
 .deck-grid .tarot-chaos {
   --card-frame: url('art/card-frames/chaos.png');
+  --art-x: .033;
+  --art-y: .016;
+  --art-w: .934;
+  --art-h: .967;
   --window-stop: .505;
   --plaque-stop: .628;
   --back: #2e292e;
@@ -198,6 +233,10 @@
 }
 .deck-grid .tarot-reversal {
   --card-frame: url('art/card-frames/reversal.png');
+  --art-x: .022;
+  --art-y: .006;
+  --art-w: .956;
+  --art-h: .983;
   --window-stop: .518;
   --plaque-stop: .64;
   --name-inset: 60.8% 13% 30%;
@@ -206,6 +245,10 @@
 }
 .deck-grid .tarot-event {
   --card-frame: url('art/card-frames/event.png');
+  --art-x: .022;
+  --art-y: .009;
+  --art-w: .956;
+  --art-h: .979;
   --window-stop: .514;
   --plaque-stop: .64;
   --picture: 17.5% 15.5% 40%;
