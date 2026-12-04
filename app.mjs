@@ -1,9 +1,9 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, eventCards, eventDetails, reversalDetails, eligibleEvents, dateInTaipei, fmt, fmtTotal, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=tied-score-effects';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=match-first-loser';
 import {workflowReversals, pendingWorkflow, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore, limitUpEventId, limitUpTargets, pickLimitUpPlayer, pickLimitUpPlayers} from './events.mjs?v=tied-score-effects';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
-import {tarotArt} from './tarot.mjs?v=event-powers';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=tied-score-effects';
+import {tarotArt} from './tarot.mjs?v=match-first-loser';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=match-first-loser';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -623,7 +623,7 @@ function tarotEntry(item, category) {
     'team-double':'8／6／4／2','empty-promise':'0／0／0／0','small-comeback':'4／3／3／3',
     'even-number-pickup':'4／4／2／2'};
   const fivePlayerPoints = item.points?.join('／') ?? '5／4／3／2／1';
-  const fourPlayerPoints = category === 'reversal' ? fourPoints[item.id] : '4／3／2／1';
+  const fourPlayerPoints = category === 'reversal' ? (item.fourPlayerPoints?.join('／') ?? fourPoints[item.id]) : '4／3／2／1';
   const rankOrder = category === 'reversal' ? '按當局原始名次配分。' : '依名次配分。';
   const points = item.pointsNote ?? (item.dailyBonuses
     ? '總榜並列者平分所占名次的加分或扣分。'

@@ -16,7 +16,8 @@ function totals(rounds) {
 }
 
 test('金色事件固定 20%，總榜牌與漲停均可抽中',()=>{
-  assert.equal(eventCards.length,12);
+  assert.equal(eventCards.length,11);
+  assert.ok(!eventCards.some(({id})=>id==='first-loser'||id==='match-first-loser'));
   assert.equal(drawEvent(eventCards,fixedRandom(0.20)),null);
   for (const [index,card] of eventCards.entries()) {
     const expected=seal(card.id);
@@ -24,6 +25,14 @@ test('金色事件固定 20%，總榜牌與漲停均可抽中',()=>{
     assert.deepEqual(drawEvent(eventCards,fixedRandom(0.1999,(index+0.5)/eventCards.length)),expected);
   }
   assert.deepEqual(drawEvent([eventCards[0]],fixedRandom(0.1999,0)),half('sealed'));
+});
+
+test('舊金色第二名是頭號輸家：已抽到的紀錄仍按當日總榜扣分',()=>{
+  const prior=record('prior',[20,0,15,0,0]);
+  const current=record('current',[5,4,3,2,1],{event:seal('first-loser')});
+  assert.deepEqual(totals([prior,current]),{duck:25,protein:18,trade:4,bun:2,granny:1});
+  current.event.status='done';
+  assert.deepEqual(totals(JSON.parse(JSON.stringify([prior,current]))),{duck:25,protein:15,trade:4,bun:2,granny:1});
 });
 
 test('校正回歸只在翻牌後對整張榜折半，保留小數與本場缺席者',()=>{

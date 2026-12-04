@@ -217,6 +217,16 @@ function findCard(id,version) {
 
 const basePoints = [5,4,3,2,1];
 
+// Keep the original ID and rule for saved gold events and older reversal records.
+const legacyFirstLoser = {
+  id: 'first-loser',
+  name: '第二名是頭號輸家',
+  dailyBonuses: [0,-3,0,0,0],
+  description: '本局積分入帳後，當日總榜第 2 名扣 3 分。',
+  punch: '差一點就是第一名，結果先收到扣分通知。',
+  pointsNote: '四人局、五人局皆適用，以當時完整的總榜判定。並列者平分所占名次的扣分。'
+};
+
 function playerBonusCard(playerId, name, punch) {
   const player = players.find(player => player.id === playerId);
   return {
@@ -243,13 +253,14 @@ const originalReversals = [
     pointsNote: '四人局、五人局皆適用，以當時完整的總榜判定。並列者平分所占名次的加分。'
   },
   {
-    id: 'first-loser',
-    name: '第二名是頭號輸家',
-    dailyBonuses: [0,-3,0,0,0],
-    description: '本局積分入帳後，當日總榜第 2 名扣 3 分。',
-    punch: '差一點就是第一名，結果先收到扣分通知。',
-    pointsNote: '四人局、五人局皆適用，以當時完整的總榜判定。並列者平分所占名次的扣分。'
+    id: 'match-first-loser',
+    name: legacyFirstLoser.name,
+    points: [5,1,3,2,1],
+    fourPlayerPoints: [4,0,2,1],
+    description: '當局原始第 2 名從這筆基本分扣 3 分。並列占到第 2 名時，該組平分這 3 分的扣分。',
+    punch: legacyFirstLoser.punch
   },
+  legacyFirstLoser,
   {id:'empty-promise',name:'你懂我意思？',points:[0,0,0,0,0],description:'這次所有計分成員都得 0 分。',punch:'分數開得天花亂墜，兌現的時候，支票竟然是空白的。'},
   {id:'small-comeback',name:'小翻盤',points:[5,4,3,3,3], description:'當局最後一名加 2 分，倒數第二名加 1 分。', punch:'這局後兩名有安慰獎，越後面補得越多。'},
   {
@@ -324,9 +335,10 @@ function currentDailyCard(card) {
 }
 
 export const reversals = [...originalReversals.filter(card=>!isDailyReversal(card)), ...workflowReversals];
-export const eventCards = [...boardEvents, ...originalReversals.filter(isDailyReversal).map(currentDailyCard)];
+export const eventCards = [...boardEvents, ...originalReversals.filter(card=>card!==legacyFirstLoser && isDailyReversal(card)).map(currentDailyCard)];
 export const reversalDetails = id => reversals.find(card=>card.id===id) ?? originalReversals.find(card=>card.id===id);
 export function eventDetails(event) {
+  if (event?.id===legacyFirstLoser.id) return legacyFirstLoser;
   const current=eventCards.find(card=>card.id===event?.id);
   // Event records saved before a rule update have no effectVersion.
   if (current?.effectVersion && !event.effectVersion) return legacyBoardEvent(event.id) ?? reversalDetails(event.id);
@@ -377,7 +389,7 @@ export function settle(match, cardId, reversalId, reversalSnapshot,version=scori
     const variants = {chosen:[1,3,4,2],reverse:[1,2,3,4],swap:[1,3,2,4],
       'team-double':[8,6,4,2],'empty-promise':[0,0,0,0],'small-comeback':[4,3,3,3],
       'even-number-pickup':[4,4,2,2]};
-    reversalPoints = variants[reversal.id] ?? reversalPoints;
+    reversalPoints = reversal.fourPlayerPoints ?? variants[reversal.id] ?? reversalPoints;
   }
   const compare = typeof item.direction==='function' ? item.direction : (a,b)=>(b-a)*item.direction;
   const results = participants.map(row=>({id:row.id,name:row.name,value:rounded(item.measure(row,match.rows,match,rollCallStart,unluckyField)),tie:item.tieBreak?.(row) ?? 0}))

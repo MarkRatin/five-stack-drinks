@@ -53,7 +53,7 @@ export function tarotArt(id, className = '') {
   if (id === 'empty-promise') return `<span class="tarot-art atlas-empty-promise ${className}" aria-hidden="true"></span>`;
   if (id === 'reverse') return `<span class="tarot-art atlas-reverse ${className}" aria-hidden="true"></span>`;
   if (id === 'mirror-coronation') return `<span class="tarot-art atlas-mirror-coronation ${className}" aria-hidden="true"></span>`;
-  if (id === 'first-loser') return `<span class="tarot-art atlas-first-loser ${className}" aria-hidden="true"></span>`;
+  if (id === 'first-loser' || id === 'match-first-loser') return `<span class="tarot-art atlas-first-loser ${className}" aria-hidden="true"></span>`;
   if (['teamfight-opener','hit-and-run','all-five-pass','human-punching-bag'].includes(id)) {
     return `<span class="tarot-art atlas-new-fun atlas-${id} ${className}" aria-hidden="true"></span>`;
   }
