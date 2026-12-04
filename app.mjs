@@ -608,6 +608,9 @@ const illustratedDeckFaces = {
   'match-first-loser': { frameBounds: [79, 140, 540, 862], ornamentTop: 4, titlePath: 'M 104 578 Q 265 526 426 578', copyBreakAfter: '差一點就是第一名，', imageWidth: 584 },
   'human-punching-bag': { frameBounds: [44, 69, 537, 803], ornamentTop: 2, titlePath: 'M 79 528 Q 245 484 411 528', copyBreakAfter: '對面整場都在輸出，', imageWidth: 600 },
   'meal-allowance': { frameBounds: [54, 105, 514, 870], ornamentTop: 2, titlePath: 'M 89 574 Q 246 530 403 574', copyBreakAfter: '蘇總最多就給180，', imageWidth: 574 },
+  tank: { frameBounds: [55, 111, 516, 880], ornamentTop: 9, titlePath: 'M 88 560 Q 246 518 404 560', copyBreakAfter: '對面的技能特效，', imageWidth: 584 },
+  swap: { frameBounds: [49, 157, 523, 843], ornamentTop: 27, titlePath: 'M 100 546 Q 246 486 392 546', copyBreakAfter: '第一名跟最後一名換座位，', imageWidth: 584 },
+  'event-half-totals': { frameBounds: [44, 61, 558, 876], ornamentTop: 5, titlePath: 'M 92 550 Q 249 502 406 550', copyBreakAfter: '今天的努力都算數，', imageWidth: 600 },
 };
 
 function illustratedFrameStyle(face, imageWidth) {

@@ -5,7 +5,7 @@
   overflow-x: clip;
   overflow-clip-margin: 8px;
 }
-.deck-grid:has(:is([data-card-id="match-first-loser"], [data-card-id="human-punching-bag"], [data-card-id="meal-allowance"])) {
+.deck-grid:has(:is([data-card-id="match-first-loser"], [data-card-id="human-punching-bag"], [data-card-id="meal-allowance"], [data-card-id="tank"], [data-card-id="event-half-totals"])) {
   --deck-edge: .105;
   row-gap: clamp(34px, 5vw, 68px);
   padding-block-end: 46px;
@@ -175,6 +175,12 @@
 [data-card-id="match-first-loser"] .carved-face-illustrated { --illustrated-copy-inset: 78.5% 15% 8% 21%; }
 [data-card-id="human-punching-bag"] .carved-face-illustrated { --illustrated-copy-inset: 70% 16% 17%; }
 [data-card-id="meal-allowance"] .carved-face-illustrated { --illustrated-copy-inset: 77% 16% 8.5%; }
+[data-card-id="tank"] .carved-face-illustrated { --illustrated-copy-inset: 78% 16% 9.5%; }
+[data-card-id="swap"] .carved-face-illustrated { --illustrated-copy-inset: 74% 14% 11.5%; }
+[data-card-id="event-half-totals"] .carved-face-illustrated { --illustrated-copy-inset: 76% 17% 10%; }
+:is([data-card-id="tank"], [data-card-id="swap"], [data-card-id="event-half-totals"]) .carved-ribbon-title text {
+  font-size: 44px;
+}
 [data-card-id="match-first-loser"] .carved-ribbon-title text { font-size: 33px; letter-spacing: 1.2px; }
 [data-card-id="team-double"] .carved-face-illustrated { --illustrated-copy-inset: 70.4% 17.7% 11.4%; }
 [data-card-id="event-water-ghost"] .carved-face-illustrated {
