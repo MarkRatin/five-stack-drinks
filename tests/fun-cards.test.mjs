@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {eligibleCards, settle} from '../rules.mjs';
+import {cardDetails, cards, eligibleCards, recordedResults, settle} from '../rules.mjs';
 
 const ids = ['teamfight-opener','hit-and-run','all-five-pass','human-punching-bag'];
 const [opener, hitAndRun, allFive, punchingBag] = ids;
@@ -45,4 +45,16 @@ test('戰績齊全時四張趣味卡可抽，缺少所需欄位時排除', () =>
   const incomplete = {...match,scoringIds:['0','1','2','3'],rows:rows.map((row,i)=> i===4 ? {...row,heal:null} : row)};
   assert.deepEqual(eligibleCards(incomplete).filter(card=>ids.includes(card.id)).map(card=>card.id).sort(),[opener,hitAndRun,punchingBag].sort());
   assert.deepEqual(settle(incomplete,allFive),[]);
+});
+
+test('塔才是本體和陰陽平衡退出牌庫與抽牌池，舊戰報依然能重算', () => {
+  const retired = ['tower-main', 'balance'];
+  assert.ok(!cards.some(card => retired.includes(card.id)));
+  assert.ok(!eligibleCards(match).some(card => retired.includes(card.id)));
+  assert.equal(cardDetails('tower-main').name, '塔才是本體');
+  assert.equal(cardDetails('balance').name, '陰陽平衡');
+
+  const oldScores = cardId => recordedResults({match, cardId}).map(({id,base}) => [id,base]);
+  assert.deepEqual(oldScores('tower-main'), [['4',5],['3',4],['2',3],['0',1.5],['1',1.5]]);
+  assert.deepEqual(oldScores('balance'), [['2',5],['3',4],['1',2.5],['4',2.5],['0',1]]);
 });

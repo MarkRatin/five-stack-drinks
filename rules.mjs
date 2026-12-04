@@ -62,7 +62,12 @@ const balancedShare=(row,rows)=>{
   const taken=share(row,rows,'taken');
   return output+taken>0 ? (2*output*taken)/(output+taken) : 0;
 };
-const retiredBoth=card('both','fun','文武雙全','2 × 輸出占比 × 承傷占比 ÷（輸出占比＋承傷占比）。數值越高越前。兩項合計為 0 時以 0 計。','damage taken','%',balancedShare,1,'能打也能扛，兩邊都要有。');
+// Retired cards are still used when reading or recalculating existing scores.
+const retiredCards = [
+  card('both','fun','文武雙全','2 × 輸出占比 × 承傷占比 ÷（輸出占比＋承傷占比）。數值越高越前。兩項合計為 0 時以 0 計。','damage taken','%',balancedShare,1,'能打也能扛，兩邊都要有。'),
+  card('balance','fun','陰陽平衡','輸出占比與承傷占比差距最小者優先。','damage taken',' 個百分點差距',(p,r)=>Math.abs(share(p,r,'damage')-share(p,r,'taken')),-1,'把輸出和挨打的占比放上天平，誰最不偏心？'),
+  card('tower-main','fun','塔才是本體','對塔傷害占比 − 對英雄傷害占比，差值越高越前。','tower damage',' 個百分點',(p,r)=>share(p,r,'tower')-share(p,r,'damage'),1,'隊友在打團，就你在打塔')
+];
 
 const mealAllowanceLimit = 180;
 const mealAllowanceFields = ['gold','damage','taken','control','heal','tower'];
@@ -120,7 +125,6 @@ export const cards = [
   card('poor','fun','窮得只剩技術','（輸出占比＋承傷占比＋治療占比）÷ 3 − 經濟占比，差值越高越前。全隊某項數值為 0 時，該項占比以 0 計。','damage taken heal gold',' 個百分點',(p,r)=>(share(p,r,'damage')+share(p,r,'taken')+share(p,r,'heal'))/3-share(p,r,'gold'),1,'經濟不多，輸出、承傷和治療還是努力貢獻。'),
   card('destiny','chaos','命中注定','死亡次數最接近 3 的人優先。','deaths',' 次差距',p=>Math.abs(p.deaths-3),-1,'死神的幸運數字是 3，少死或多死都差一點。'),
   card('mean','chaos','中庸之道','輸出占比最接近 20% 的人優先。','damage',' 個百分點差距',(p,r)=>Math.abs(share(p,r,'damage')-20),-1,'全隊輸出切五份，誰打得最剛好？'),
-  card('balance','fun','陰陽平衡','輸出占比與承傷占比差距最小者優先。','damage taken',' 個百分點差距',(p,r)=>Math.abs(share(p,r,'damage')-share(p,r,'taken')),-1,'把輸出和挨打的占比放上天平，誰最不偏心？'),
   card('one-for-zero','fun','一換零公司','死亡 − 擊殺，差值越大越前。','deaths kills',' 次',p=>p.deaths-p.kills,1,'每次說要換一個，回泉水的都是你。'),
   card('tourist','chaos','觀光客','戰績上的參團率越低越前。','kills assists','%',(p,r,m)=>participationRate(p,m) ?? 0,-1,'「有啊，我有到。」相簿裡全是風景照。'),
   card('gear-display','fun','裝備展示間','經濟占比 − 對塔傷害占比，差值越大越前。','gold tower',' 個百分點',(p,r)=>share(p,r,'gold')-share(p,r,'tower'),1,'裝備出了一整套，對面的塔還在原地。'),
@@ -157,7 +161,6 @@ export const cards = [
   card('quiet','fun','默默上班','評分名次減參團率名次，差值越大越前。','rating kills assists',' 名',(p,r)=>rank(r,p.rating,'rating')-rank(r.map(o=>({joined:o.kills+o.assists})),p.kills+p.assists,'joined'),1,'團戰幾乎都有你，結算評分記得你嗎？'),
   card('freeze','skill','禁止走動','控制效果越高越前。','control','',p=>p.control,1,'你們在玩傳說，對面在等角色解凍。'),
   card('doctor','skill','急診室主任','治療量越高越前。','heal','',p=>p.heal,1,'打一場，順便開了一間醫院。'),
-  card('tower-main','fun','塔才是本體','對塔傷害占比 − 對英雄傷害占比，差值越高越前。','tower damage',' 個百分點',(p,r)=>share(p,r,'tower')-share(p,r,'damage'),1,'隊友在打團，就你在打塔'),
   card('borrowed','fun','血條是借來的','承受英雄傷害 ÷（死亡＋1），越高越前。','taken deaths','',p=>p.taken/(p.deaths+1),1,'對面灌了那麼多傷害，你怎麼還活著？'),
   card('field-er','fun','戰地急診','隊內治療占比 − 隊內死亡占比 × 30%，結果越高越前。全隊零死亡時，死亡占比算 0%。','heal deaths',' 個百分點',(p,r)=>share(p,r,'heal')-share(p,r,'deaths')*0.3,1,'你是南丁格爾？')
 ];
@@ -209,7 +212,7 @@ const version5Rules = {
 
 function findCard(id,version) {
   if(id===legacyLastHit.id) return legacyLastHit;
-  const current=id===retiredBoth.id ? retiredBoth : cards.find(item=>item.id===id);
+  const current=cards.find(item=>item.id===id) ?? retiredCards.find(item=>item.id===id);
   if(!current || version>=scoringVersion) return current;
   return {...current,...version5Rules[id],...(version<=4?version4Rules[id]:null),...(version<=3?version3Rules[id]:null),
     ...(version<=2?version2Rules[id]:null),...(version===1?previousRules[id]:null)};

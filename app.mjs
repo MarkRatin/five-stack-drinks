@@ -1,9 +1,9 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, eventCards, eventDetails, reversalDetails, eligibleEvents, dateInTaipei, fmt, fmtTotal, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=match-first-loser';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=retired-fun-cards';
 import {workflowReversals, pendingWorkflow, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore, limitUpEventId, limitUpTargets, pickLimitUpPlayer, pickLimitUpPlayers} from './events.mjs?v=tied-score-effects';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
 import {tarotArt} from './tarot.mjs?v=match-first-loser';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=match-first-loser';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=retired-fun-cards';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -605,6 +605,9 @@ const illustratedDeckFaces = {
   doctor: { frameBounds: [46, 121, 514, 828], ornamentTop: 48, titlePath: 'M 65 510 Q 250 460 435 510', copyBreakAfter: '打一場，' },
   'imperial-nine-five': { frameBounds: [56, 162, 507, 826], ornamentTop: 42, titlePath: 'M 65 522 Q 250 483 435 522', copyBreakAfter: '戰績上這麼多九跟五，' },
   'event-limit-up': { frameBounds: [66, 117, 500, 826], ornamentTop: 47, titlePath: 'M 65 515 Q 250 452 435 515', copyBreakAfter: '今天跌到谷底，' },
+  'match-first-loser': { frameBounds: [79, 140, 540, 862], ornamentTop: 4, titlePath: 'M 104 578 Q 265 526 426 578', copyBreakAfter: '差一點就是第一名，', imageWidth: 584 },
+  'human-punching-bag': { frameBounds: [44, 69, 537, 803], ornamentTop: 2, titlePath: 'M 79 528 Q 245 484 411 528', copyBreakAfter: '對面整場都在輸出，', imageWidth: 600 },
+  'meal-allowance': { frameBounds: [54, 105, 514, 870], ornamentTop: 2, titlePath: 'M 89 574 Q 246 530 403 574', copyBreakAfter: '蘇總最多就給180，', imageWidth: 574 },
 };
 
 function illustratedFrameStyle(face, imageWidth) {
