@@ -611,6 +611,9 @@ const illustratedDeckFaces = {
   tank: { frameBounds: [55, 111, 516, 880], ornamentTop: 9, titlePath: 'M 88 560 Q 246 518 404 560', copyBreakAfter: '對面的技能特效，', imageWidth: 584 },
   swap: { frameBounds: [49, 157, 523, 843], ornamentTop: 27, titlePath: 'M 100 546 Q 246 486 392 546', copyBreakAfter: '第一名跟最後一名換座位，', imageWidth: 584 },
   'event-half-totals': { frameBounds: [44, 61, 558, 876], ornamentTop: 5, titlePath: 'M 92 550 Q 249 502 406 550', copyBreakAfter: '今天的努力都算數，', imageWidth: 600 },
+  'teamfight-opener': { frameBounds: [54, 110, 511, 857], ornamentTop: 5, titlePath: 'M 91 529 Q 241 481 391 529', copyBreakAfter: '我先把人留住，', imageWidth: 585 },
+  'operator-zero': { frameBounds: [44, 47, 575, 880], ornamentTop: 5, titlePath: 'M 91 562 Q 252 501 413 562', copyBreakAfter: '您撥打的三項服務，', imageWidth: 600 },
+  'late-third': { frameBounds: [29, 50, 554, 882], ornamentTop: 5, titlePath: 'M 91 572 Q 244 532 397 572', copyBreakAfter: '我不是遲到，', imageWidth: 585 },
 };
 
 function illustratedFrameStyle(face, imageWidth) {
