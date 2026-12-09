@@ -230,6 +230,16 @@ const legacyFirstLoser = {
   pointsNote: '四人局、五人局皆適用，以當時完整的總榜判定。並列者平分所占名次的扣分。'
 };
 
+const legacyLateThird = {
+  id: 'late-third',
+  name: '33來遲',
+  dailyBonuses: [0,0,2,0,0],
+  description: '本筆積分入帳後，當日總榜第 3 名加 2 分。',
+  punch: '我不是遲到，我是壓軸領獎。',
+  pointsNote: '四人局、五人局皆適用。共同占到第 3 名的並列者平分這 2 分。'
+};
+const retiredDailyCards = [legacyFirstLoser, legacyLateThird];
+
 function playerBonusCard(playerId, name, punch) {
   const player = players.find(player => player.id === playerId);
   return {
@@ -291,13 +301,14 @@ const originalReversals = [
   },
   {id:'even-number-pickup',name:'雙號取餐',points:[5,5,3,3,1], description:'當局原始第 2 名、第 4 名各加 1 分；並列者平分佔用名次的反轉後配分。', punch:'請 2 號、4 號取餐。1 號，你的還在做。'},
   {
-    id: 'late-third',
-    name: '33來遲',
-    dailyBonuses: [0,0,2,0,0],
-    description: '本筆積分入帳後，當日總榜第 3 名加 2 分。',
-    punch: '我不是遲到，我是壓軸領獎。',
-    pointsNote: '四人局、五人局皆適用。共同占到第 3 名的並列者平分這 2 分。'
+    id: 'match-late-third',
+    name: legacyLateThird.name,
+    points: [5,4,5,2,1],
+    fourPlayerPoints: [4,3,4,1],
+    description: '當局原始第 3 名在這筆基本分加 2 分。並列占到第 3 名時，該組平分這 2 分。',
+    punch: legacyLateThird.punch
   },
+  legacyLateThird,
   playerBonusCard('trade','台北PM TEAM的艾瑞克','台北團隊核准，三分直接入帳。'),
   playerBonusCard('granny','KEN掐拿卡','瞄準了，掐住了，三分拿到了。'),
   playerBonusCard('duck','我是LEO，你可以叫我MARK','名字可以換，這三分記我帳上。'),
@@ -338,10 +349,11 @@ function currentDailyCard(card) {
 }
 
 export const reversals = [...originalReversals.filter(card=>!isDailyReversal(card)), ...workflowReversals];
-export const eventCards = [...boardEvents, ...originalReversals.filter(card=>card!==legacyFirstLoser && isDailyReversal(card)).map(currentDailyCard)];
+export const eventCards = [...boardEvents, ...originalReversals.filter(card=>isDailyReversal(card) && !retiredDailyCards.includes(card)).map(currentDailyCard)];
 export const reversalDetails = id => reversals.find(card=>card.id===id) ?? originalReversals.find(card=>card.id===id);
 export function eventDetails(event) {
-  if (event?.id===legacyFirstLoser.id) return legacyFirstLoser;
+  const retired = retiredDailyCards.find(card=>card.id===event?.id);
+  if (retired) return retired;
   const current=eventCards.find(card=>card.id===event?.id);
   // Event records saved before a rule update have no effectVersion.
   if (current?.effectVersion && !event.effectVersion) return legacyBoardEvent(event.id) ?? reversalDetails(event.id);

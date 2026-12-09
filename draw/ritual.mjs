@@ -1,5 +1,5 @@
-import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=retired-fun-cards';
-import {tarotArt} from '../tarot.mjs?v=match-first-loser';
+import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=match-late-third';
+import {tarotArt} from '../tarot.mjs?v=match-late-third';
 import {renderAstrolabe, paintAstrolabe, spinAstrolabe} from './astrolabe.mjs';
 import {shuffleMoves, shuffleDeck, dealCard, dealDuration} from './dealer.mjs';
 

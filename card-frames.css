@@ -183,7 +183,7 @@
 [data-card-id="event-half-totals"] .carved-face-illustrated { --illustrated-copy-inset: 76% 17% 10%; }
 [data-card-id="teamfight-opener"] .carved-face-illustrated { --illustrated-copy-inset: 74% 18% 12% 15%; }
 [data-card-id="operator-zero"] .carved-face-illustrated { --illustrated-copy-inset: 77% 15% 8.5% 17%; }
-[data-card-id="late-third"] .carved-face-illustrated { --illustrated-copy-inset: 78% 15% 8.5% 14%; }
+[data-card-id="match-late-third"] .carved-face-illustrated { --illustrated-copy-inset: 78% 15% 8.5% 14%; }
 [data-card-id="operator-zero"] .carved-ribbon-title text { font-size: 42px; }
 :is([data-card-id="tank"], [data-card-id="swap"], [data-card-id="event-half-totals"]) .carved-ribbon-title text {
   font-size: 44px;

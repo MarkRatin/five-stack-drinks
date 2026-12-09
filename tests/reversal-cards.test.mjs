@@ -86,6 +86,28 @@ test('第二名是頭號輸家：並列占到第 2 名時，平分 3 分扣分�
     [[1,3.5,2],[1,3.5,2],[3,2,2],[4,1,1]]);
 });
 
+test('33來遲：四人和五人局的第 3 名加 2 分，並列時平分',()=>{
+  const id='match-late-third';
+  assert.deepEqual(settleCard(match(),id).map(row=>row.final),[5,4,5,2,1]);
+  assert.deepEqual(settleCard(match({count:4}),id).map(row=>row.final),[4,3,4,1]);
+  assert.deepEqual(settleCard(match({ratings:[10,9,9,7,6]}),id).map(({rank,base,final})=>[rank,base,final]),
+    [[1,5,5],[2,3.5,4.5],[2,3.5,4.5],[4,2,2],[5,1,1]]);
+  assert.deepEqual(settleCard(match({count:4,ratings:[10,9,8,8,6]}),id).map(({rank,base,final})=>[rank,base,final]),
+    [[1,4,4],[2,3,3],[3,1.5,2.5],[3,1.5,2.5]]);
+});
+
+test('33來遲：新反轉加給當局第 3 名，舊金牌仍加給當日總榜第 3 名',()=>{
+  const id='match-late-third';
+  const game=match();
+  const prior=savedRound('prior',[20,0,15,0,10]);
+  const next={id:'next',saved:true,match:{...game,date},cardId:'star',reversalId:id,reversalSnapshot:reversal(id)};
+  const result=settleDay(JSON.parse(JSON.stringify([prior,next])),date);
+  assert.deepEqual(totals(result),{duck:25,protein:20,granny:11,trade:4,bun:2});
+  assert.equal(result.bonusesByRound.has('next'),false);
+  const oldEvent={...next,reversalId:null,reversalSnapshot:null,event:{id:'late-third',status:'done'}};
+  assert.deepEqual(totals(settleDay([prior,oldEvent],date)),{duck:25,protein:18,granny:13,trade:4,bun:2});
+});
+
 test('好人有好報：助攻最多者加 2，未參與計分者不列入',()=>{
   const five=settleCard(match({assists:[1,2,12,4,0]}),'good-deeds');
   assert.deepEqual(five.map(row=>row.final),[5,4,5,2,1]);
@@ -149,10 +171,10 @@ test('反轉快照經序列化後仍可重算，舊反轉牌的配分不變',()=
 test('反轉卡觸發機率為 50%，新卡都可被抽中',()=>{
   assert.notEqual(drawReversal(()=>0.499999),null);
   assert.equal(drawReversal(()=>0.5),null);
-  assert.equal(reversals.length,12);
+  assert.equal(reversals.length,13);
   assert.ok(!reversals.some(card=>card.dailyEffect||card.dailyBonuses));
-  assert.equal(eligibleReversals(false).length,10);
-  for (const id of ['match-first-loser','good-deeds','even-number-pickup','event-extra-score','event-void-score']) {
+  assert.equal(eligibleReversals(false).length,11);
+  for (const id of ['match-first-loser','match-late-third','good-deeds','even-number-pickup','event-extra-score','event-void-score']) {
     const index=reversals.findIndex(card=>card.id===id);
     let count=0;
     assert.equal(drawReversal(()=>count++===0 ? 0 : (index+0.1)/reversals.length),id);

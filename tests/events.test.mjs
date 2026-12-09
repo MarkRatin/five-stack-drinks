@@ -16,8 +16,8 @@ function totals(rounds) {
 }
 
 test('金色事件固定 20%，總榜牌與漲停均可抽中',()=>{
-  assert.equal(eventCards.length,11);
-  assert.ok(!eventCards.some(({id})=>id==='first-loser'||id==='match-first-loser'));
+  assert.equal(eventCards.length,10);
+  assert.ok(!eventCards.some(({id})=>['first-loser','match-first-loser','late-third','match-late-third'].includes(id)));
   assert.equal(drawEvent(eventCards,fixedRandom(0.20)),null);
   for (const [index,card] of eventCards.entries()) {
     const expected=seal(card.id);
@@ -101,7 +101,7 @@ test('新版水鬼卡交換兩組不同的榜尾分數，並列者一起交換',
   assert.deepEqual(settleDay([allTied],date).eventChangesByRound.get('all-tied'),[]);
 });
 
-test('金色33來遲在翻牌後按四、五人總榜加 2 分，並列占到第 3 名則平分',()=>{
+test('舊金色33來遲在翻牌後按四、五人總榜加 2 分，並列占到第 3 名則平分',()=>{
   const four = record('four',[4,3,2,1],{event:seal('late-third')});
   assert.equal(totals([four]).protein,2);
   four.event.status='done';

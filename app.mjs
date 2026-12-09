@@ -1,9 +1,9 @@
 import {players, fields, groups, groupNames, categoryNames, cards, reversals, eventCards, eventDetails, reversalDetails, eligibleEvents, dateInTaipei, fmt, fmtTotal, eligibleCards,
-  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=retired-fun-cards';
+  drawReversal, reversalChance, scoringRows, cardDetails, settle, recordedResults, dailyTotals, settleDay, limitUpLedger, isDailyReversal, eligibleReversals, blankMatch, sample, backfillKnownHeroes, participationRate, expectedKills, scoringVersion, unluckyRule} from './rules.mjs?v=match-late-third';
 import {workflowReversals, pendingWorkflow, eventChance, drawEvent, isUnfinishedEvent, isVoidedScore, limitUpEventId, limitUpTargets, pickLimitUpPlayer, pickLimitUpPlayers} from './events.mjs?v=tied-score-effects';
 import {recognizeBatch} from './ocr.mjs?v=played-heroes';
-import {tarotArt} from './tarot.mjs?v=match-first-loser';
-import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=retired-fun-cards';
+import {tarotArt} from './tarot.mjs?v=match-late-third';
+import {animateScoreDraw, animateReversalDraw, closeDrawAnimation} from './draw/ritual.mjs?v=match-late-third';
 
 const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
@@ -613,7 +613,7 @@ const illustratedDeckFaces = {
   'event-half-totals': { frameBounds: [44, 61, 558, 876], ornamentTop: 5, titlePath: 'M 92 550 Q 249 502 406 550', copyBreakAfter: '今天的努力都算數，', imageWidth: 600 },
   'teamfight-opener': { frameBounds: [54, 110, 511, 857], ornamentTop: 5, titlePath: 'M 91 529 Q 241 481 391 529', copyBreakAfter: '我先把人留住，', imageWidth: 585 },
   'operator-zero': { frameBounds: [44, 47, 575, 880], ornamentTop: 5, titlePath: 'M 91 562 Q 252 501 413 562', copyBreakAfter: '您撥打的三項服務，', imageWidth: 600 },
-  'late-third': { frameBounds: [29, 50, 554, 882], ornamentTop: 5, titlePath: 'M 91 572 Q 244 532 397 572', copyBreakAfter: '我不是遲到，', imageWidth: 585 },
+  'match-late-third': { frameBounds: [29, 50, 554, 882], ornamentTop: 3, titlePath: 'M 91 572 Q 244 532 397 572', copyBreakAfter: '我不是遲到，', imageWidth: 584 },
 };
 
 function illustratedFrameStyle(face, imageWidth) {
