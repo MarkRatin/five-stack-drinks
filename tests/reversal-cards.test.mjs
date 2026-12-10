@@ -171,6 +171,7 @@ test('反轉快照經序列化後仍可重算，舊反轉牌的配分不變',()=
 test('反轉卡觸發機率為 50%，新卡都可被抽中',()=>{
   assert.notEqual(drawReversal(()=>0.499999),null);
   assert.equal(drawReversal(()=>0.5),null);
+  assert.equal(drawReversal(()=>0,[]),null);
   assert.equal(reversals.length,13);
   assert.ok(!reversals.some(card=>card.dailyEffect||card.dailyBonuses));
   assert.equal(eligibleReversals(false).length,11);

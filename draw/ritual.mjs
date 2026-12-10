@@ -1,4 +1,4 @@
-import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=match-late-third';
+import {cards, categoryNames, fields, pickUnluckyField, unluckyFields, unluckyRule} from '../rules.mjs?v=daily-card-pool';
 import {tarotArt} from '../tarot.mjs?v=match-late-third';
 import {renderAstrolabe, paintAstrolabe, spinAstrolabe} from './astrolabe.mjs';
 import {shuffleMoves, shuffleDeck, dealCard, dealDuration} from './dealer.mjs';
@@ -113,7 +113,7 @@ export function animateScoreDraw(pool, select, revealed, complete) {
 
   hub.onclick = spin;
   const instruction = pool.length < cards.length
-    ? '牌數會依本局戰績資料和這場已抽過的牌調整。按下盤心封蠟開始。'
+    ? '牌數會依本局戰績資料和當日已抽過的牌調整。按下盤心封蠟開始。'
     : '按下盤心封蠟，轉動占星盤。';
   update('占星盤會停在哪一格？', instruction, '轉動占星盤', spin);
   dialog.showModal();

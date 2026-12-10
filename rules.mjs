@@ -1,4 +1,4 @@
-import {isVoidedScore, boardEvents, legacyBoardEvent, workflowReversals, limitUpEventId, limitUpTargets, limitUpTurns, limitUpMultiplier, waterGhostEventId} from './events.mjs?v=tied-score-effects';
+import {isVoidedScore, boardEvents, legacyBoardEvent, workflowReversals, limitUpEventId, limitUpTargets, limitUpTurns, limitUpMultiplier, waterGhostEventId} from './events.mjs?v=daily-card-pool';
 
 export const players = [
   { id: 'duck', name: '南山鴨霸天王', color: 'brick' },
@@ -23,6 +23,27 @@ export const groups = {
 export const groupNames = { overview: '總覽', stats: '數據', team: '團隊' };
 export const categoryNames = { skill: '實力卡', fun: '趣味卡', chaos: '混亂卡' };
 export const dateInTaipei = () => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei'}).format(new Date());
+export const boardKey = (date, example) => example ? 'example-'+date : date;
+
+export function restoreDailyDraws({dailyDraws = {}, rounds = [], additionalScores = {}, historyReroll}) {
+  const draws = new Map(Object.entries(dailyDraws).map(([key, ids]) => [key, new Set(ids)]));
+  function restore(round) {
+    if (!round?.match?.date) return;
+    const key = boardKey(round.match.date, round.match.example);
+    if (!draws.has(key)) draws.set(key, new Set());
+    const ids = draws.get(key);
+    const workflows = round.workflows ?? [];
+    for (const id of [round.cardId, round.rerollId, ...(round.tried ?? []),
+      round.reversalId, round.reversalSnapshot?.id, round.rerollReversalId, round.event?.id,
+      ...workflows.map(workflow => workflow.id)]) {
+      if (id) ids.add(id);
+    }
+    restore(round.event?.draft);
+    for (const workflow of workflows) restore(workflow.draft);
+  }
+  for (const round of [...rounds, ...Object.values(additionalScores), historyReroll]) restore(round);
+  return Object.fromEntries([...draws].map(([key, ids]) => [key, [...ids]]));
+}
 const number = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 2});
 export const fmt = value => Number.isFinite(value) ? number.format(value) : '—';
 const totalNumber = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 8});
@@ -380,7 +401,7 @@ export const eligibleCards = (match, overviewOnly = false) => cards.filter(item=
 const choose = (array, random) => array[Math.floor(random() * array.length)];
 export const pickUnluckyField = (cardId,random = Math.random) => cardId===unluckyCardId ? choose(unluckyFields,random) : undefined;
 export const reversalChance = 0.5;
-export const drawReversal = (random = Math.random, pool = reversals) => random() < reversalChance ? choose(pool, random).id : null;
+export const drawReversal = (random = Math.random, pool = reversals) => pool.length && random() < reversalChance ? choose(pool, random).id : null;
 
 export function cardDetails(id,version=scoringVersion) {
   const card = findCard(id,version);
