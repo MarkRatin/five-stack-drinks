@@ -620,6 +620,9 @@ const illustratedDeckFaces = {
   'teamfight-opener': { frameBounds: [54, 110, 511, 857], ornamentTop: 5, titlePath: 'M 91 529 Q 241 481 391 529', copyBreakAfter: '我先把人留住，', imageWidth: 585 },
   'operator-zero': { frameBounds: [44, 47, 575, 880], ornamentTop: 5, titlePath: 'M 91 562 Q 252 501 413 562', copyBreakAfter: '您撥打的三項服務，', imageWidth: 600 },
   'match-late-third': { frameBounds: [29, 50, 554, 882], ornamentTop: 3, titlePath: 'M 91 572 Q 244 532 397 572', copyBreakAfter: '我不是遲到，', imageWidth: 584 },
+  'copy-paste': { frameBounds: [29, 61, 560, 887], ornamentTop: 1, titlePath: 'M 83 545 Q 248 488 415 545', copyBreakAfter: '這三欄是你填的，', imageWidth: 584 },
+  'good-deeds': { frameBounds: [53, 67, 540, 875], ornamentTop: 1, titlePath: 'M 84 566 Q 245 521 406 566', copyBreakAfter: '人頭讓給你，', imageWidth: 600 },
+  'leader-tax': { frameBounds: [43, 95, 513, 858], ornamentTop: 1, titlePath: 'M 86 578 Q 240 524 394 578', copyBreakAfter: '三分以內免稅，', imageWidth: 584 },
 };
 
 function illustratedFrameStyle(face, imageWidth) {
